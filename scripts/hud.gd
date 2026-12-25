@@ -263,9 +263,10 @@ func _optionen(r: Rect2, hoch: bool) -> void:
 	for k: Array in K:
 		var q := Rect2(r.position.x + 16, r.position.y + 72, r.size.x - 32, 54) if i == 0 else Rect2(r.position.x + 16 + ((i - 1) % n) * (b + 10), r.position.y + 140 + ((i - 1) / n) * 56, b, 46); _kn[k[0]] = q; kasten(q, k[2] if k.size() > 2 else Color(TIN, .09), 23); tx(text, q.position + Vector2(0, q.size.y / 2 + 6), k[1], 18 if i == 0 else 16, TIN, HORIZONTAL_ALIGNMENT_CENTER, q.size.x); i += 1
 func _titel(a: Rect2, hoch: bool) -> void:
-	var z := int(minf(a.size.x * .2, a.size.y * .3)); var s := "ROHBAU"; var b := breit(fett, s, z); var x := size.x / 2 - b / 2; var y := a.position.y + a.size.y * (.27 if hoch else .36)
-	for i in 6:
-		var c := s[i]; var f := [KOR, GELB, TUE, Color("f0688f"), Color("8f7fe0"), KOR][i] as Color; var p := Vector2(x, y + sin(g.t * 1.6 + i * .9) * z * .045); rand(fett, p + Vector2(0, z * .05), c, HORIZONTAL_ALIGNMENT_LEFT, -1, z, int(z * .22), TIN); rand(fett, p, c, HORIZONTAL_ALIGNMENT_LEFT, -1, z, int(z * .16), HELL); tx(fett, p, c, z, f); x += breit(fett, c, z)
+	var z := int(minf(a.size.x * (.21 if hoch else .115), a.size.y * .3)); var s := "DOLLOPELAGO"; var y := a.position.y + a.size.y * (.27 if hoch else .36); var x := 0.0
+	for i in 11:      # im Hochformat zwei Zeilen: DOLLO und PELAGO
+		if i == 0 or hoch and i == 5: x = size.x / 2 - breit(fett, (s.left(5) if i == 0 else s.substr(5)) if hoch else s, z) / 2; y += z * .88 if i else -z * .88 if hoch else 0.0
+		var c := s[i]; var f := [KOR, GELB, TUE, Color("f0688f"), Color("8f7fe0")][i % 5] as Color; var p := Vector2(x, y + sin(g.t * 1.6 + i * .9) * z * .045); rand(fett, p + Vector2(0, z * .05), c, HORIZONTAL_ALIGNMENT_LEFT, -1, z, int(z * .22), TIN); rand(fett, p, c, HORIZONTAL_ALIGNMENT_LEFT, -1, z, int(z * .16), HELL); tx(fett, p, c, z, f); x += breit(fett, c, z)
 	var u := "Eine Welt ohne Ecken. Form sie dir." if g.link_fehler == "" and g.besuch == "" else g.link_fehler if g.link_fehler != "" else "Du besuchst die Insel von %s" % g.besuch; var bu := breit(text, u, 20) + 36; kasten(Rect2(size.x / 2 - bu / 2, y + z * .28, bu, 40), Color(TIN, .85), 20); tx(text, Vector2(size.x / 2 - bu / 2 + 18, y + z * .28 + 27), u, 20, HELL)
 	var r := Rect2(size.x / 2 - 130, a.end.y - (130 if not hoch else 210), 260, 64); _kn["start"] = r.grow(20); kasten(Rect2(r.position + Vector2(0, 5), r.size), TIN, 32); kasten(r, GELB, 32); tx(fett, r.position + Vector2(0, 42), "Weiter" if alt else "Besuchen" if g.besuch != "" else "Los!", 28, TIN, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 	if alt: var q := Rect2(size.x / 2 - 90, r.end.y + 14, 180, 36); _kn["neu"] = q.grow(4); kasten(q, Color(HELL, .92), 18); tx(text, q.position + Vector2(0, 24), "Neue Insel", 16, TIN, HORIZONTAL_ALIGNMENT_CENTER, 180)

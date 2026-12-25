@@ -1,6 +1,6 @@
 class_name Spiel
 extends Node3D
-## Rohbau: runde Insel. Aufsaugen, mischen, formen. Hier: Ablauf, Pistole, Formen, Aufträge, Licht, Eingabe
+## Dollopelago. Aufsaugen, mischen, formen. Hier: Ablauf, Pistole, Formen, Aufträge, Licht, Eingabe
 const FORMEN := [["strang", "Strang"], ["kuppel", "Kuppel"], ["wand", "Wand"], ["bruecke", "Brücke"], ["moebel", "Möbel"], ["turm", "Turm"], ["roehre", "Röhre"], ["stempel", "Vorlage"], ["fahrzeug", "Fahrzeug"]]
 const ZUTAT := [["sand", "Sand"], ["lehm", "Lehm"], ["stein", "Stein"], ["pilz", "Leuchtpilz"], ["saft", "Blubberbeere"], ["glut", "Glutstein"], ["honig", "Honig"], ["watte", "Watte"]]
 const REZEPT := {"sand+stein": Welt.BETON, "glut+sand": Welt.GLAS, "lehm+saft": Welt.GUMMI, "pilz+stein": Welt.LEUCHT, "glut+lehm": Welt.KERAMIK, "saft+sand": Welt.SEIFE, "lehm+pilz": Welt.MOOS, "honig+lehm": Welt.HONIG, "glut+honig": Welt.TURBO, "saft+watte": Welt.WOLKE, "pilz+watte": Welt.REGEN, "glut+saft": -1}
@@ -112,8 +112,14 @@ func feier(p: Vector3) -> void:
 	for i in 40: funke(p + Vector3(randf_range(-1.5, 1.5), 2.5, randf_range(-1.5, 1.5)), Vector3(randf_range(-2.5, 2.5), randf_range(2, 6), randf_range(-2.5, 2.5)), [Welt.GUMMI, Welt.LEUCHT, Welt.KERAMIK, Welt.SEIFE][i % 4], 1.8)
 # ---------- Aufbau ----------
 func mensch(n: String, f: String, hut: String, g: float, p: Vector2) -> Kiesel: var x := Kiesel.new(f, hut, g, de.mat); x.name_ = n; x.position = Vector3(p.x, w.boden(p.x, p.y), p.y); x.heim = p; add_child(x); leute.append(x); return x
+## Einmalig: Spielstand aus der Zeit übernehmen, als das Spiel noch „Rohbau Insel“ hieß. Das Original bleibt liegen
+static func umzug(von := OS.get_user_data_dir().get_base_dir() + "/Rohbau Insel/") -> void:
+	if FileAccess.file_exists("user://umzug"): return
+	if not FileAccess.file_exists("user://insel2.dat"):
+		for n in ["insel.dat", "insel.cfg", "insel2.dat", "insel2.cfg"]: if FileAccess.file_exists(von + n): DirAccess.copy_absolute(von + n, "user://" + n)
+	var f := FileAccess.open("user://umzug", FileAccess.WRITE); if f: f.store_string("fertig")
 func _ready() -> void:
-	_browser(); add_child(w); add_child(sp); var probe := "--test" in OS.get_cmdline_user_args() and not "--sichern" in OS.get_cmdline_user_args(); var alt: bool = not frisch and not probe and (FileAccess.file_exists("user://insel2.dat") or FileAccess.file_exists("user://insel.dat"))
+	umzug(); _browser(); add_child(w); add_child(sp); var probe := "--test" in OS.get_cmdline_user_args() and not "--sichern" in OS.get_cmdline_user_args(); var alt: bool = not frisch and not probe and (FileAccess.file_exists("user://insel2.dat") or FileAccess.file_exists("user://insel.dat"))
 	w.laden("res://assets/welt/insel.bin"); add_child(de); de.bau(w); au.g = self; add_child(rennen); rennen.bau(self); add_child(wetter); wetter.bau(self)
 	au.rita = mensch("Rita", "ff8a5c", "helm", 1.0, Vector2(4.6, 4.0)); au.ole = mensch("Ole", "5f8fd0", "suedwester", 1.1, Vector2(20, -15.6)); au.asch = mensch("Frau Asch", "d85a6a", "brille", 1.05, Vector2(-27.5, -15.0)); au.bruno = mensch("Bruno", "ffc53d", "imker", 1.2, Vector2(22.5, 20.5)); au.nuri = mensch("Nuri", "c9b8f5", "zopf", .8, Vector2(35, -32)); au.rita.redet = 99
 	sp.bau(w, de.mat); sp.position = Vector3(7.0, w.boden(7.0, 11.8) + .1, 11.8); sp.dreh = .28
@@ -140,7 +146,7 @@ func _tiefe(z: int) -> void:
 		var i := x + z * Welt.N + y * Welt.NN; var a: int = w.S[i]; var b: int = w.S[i + Welt.NN]; var h := (y + (clampf((128.0 - a) / maxf(1, b - a), 0, 1) if b > 127 else 1.0)) * Welt.V; _tief.set_pixel(x, z, Color(clampf((h - 1.5) / 4.0, 0, 1), 0, 0))
 func _browser() -> void:
 	if OS.has_feature("web"):
-		var j: Variant = JavaScriptBridge.eval("window.rohbau ? JSON.stringify(window.rohbau.info()) : ''", true)
+		var j: Variant = JavaScriptBridge.eval("window.dollop ? JSON.stringify(window.dollop.info()) : ''", true)
 		if j is String and j != "": var d: Variant = JSON.parse_string(j); if d is Dictionary: info = d
 	if test_link != "": info.insel = test_link
 	if "--touch" in OS.get_cmdline_user_args(): info = {"coarse": true, "dpr": 1.0}
@@ -165,8 +171,8 @@ func beschreibung() -> Dictionary:
 	return {"pos": sp.position, "dreh": sp.dreh, "moebel": D, "licht": licht_p, "leute": L, "wagen": eigene.map(func(f: Fahrzeug) -> Array: return [f.bau, f.position, f.gier]), "rennen": rennen.best if rennen.hier() else {}, "bogen": bogen_fest, "kalt": de.lava_kalt > .5}
 func teile() -> void:
 	if not w.fertig() or jobs.size(): return
-	var s := Teilen.packen(w, beschreibung()); if OS.has_feature("web"): JavaScriptBridge.eval("window.rohbau.teile('%s')" % s)
-func heim() -> void: if OS.has_feature("web"): JavaScriptBridge.eval("window.rohbau.heim()")
+	var s := Teilen.packen(w, beschreibung()); if OS.has_feature("web"): JavaScriptBridge.eval("window.dollop.teile('%s')" % s)
+func heim() -> void: if OS.has_feature("web"): JavaScriptBridge.eval("window.dollop.heim()")
 func _besuche() -> bool:
 	var d: Variant = Teilen.auspacken(w, info.insel); var c := ConfigFile.new(); if c.load("user://insel2.cfg") == OK: einst.merge(c.get_value("s", "einst", {}), true)
 	if d is String: link_fehler = d; w.laden("res://assets/welt/insel.bin"); w._offen.clear(); w._geaendert.clear(); return false
@@ -514,7 +520,7 @@ func _process(dt: float) -> void:
 			if _lahm > 2.5 and stufe < 3: stufe += 1; _lahm = 0; _fit()
 	var tb := Time.get_ticks_usec(); _baue(); w.rechne(maxi(1500, 4500 - (Time.get_ticks_usec() - tb)));      # zusammen höchstens etwa 4,5 ms je Bild
 	_mische(dt); _funken(dt); konfetti -= dt
-	if info.get("werte", false) and Engine.get_process_frames() % 20 == 0: JavaScriptBridge.eval("window.rohbauWerte=" + werte())
+	if info.get("werte", false) and Engine.get_process_frames() % 20 == 0: JavaScriptBridge.eval("window.dollopWerte=" + werte())
 	var ich := sp.position if stand != "titel" else Vector3(0, 14, 0); de.schritt(dt, ich, nacht); for x in leute: x.schritt(dt, w, ich)
 	_licht(dt)
 	if w.tief.size() and w.fertig():

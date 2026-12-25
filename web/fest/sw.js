@@ -1,9 +1,9 @@
 // Merkt sich das Spiel auf dem Gerät: ab dem zweiten Start ohne Download, auch offline.
 // Dateien mit ?v=... ändern sich nie, neue Fassungen bekommen eine neue Nummer.
-const W = new URL(self.location).searchParams.get('w') || '0', C = 'rohbau-insel-' + W;
+const W = new URL(self.location).searchParams.get('w') || '0', C = 'dollopelago-' + W;
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil((async () => {
-  for (const k of await caches.keys()) if (k.startsWith('rohbau-insel-') && k !== C) await caches.delete(k);
+  for (const k of await caches.keys()) if (k.startsWith('dollopelago-') && k !== C) await caches.delete(k);
   await self.clients.claim();
 })()));
 self.addEventListener('fetch', e => {

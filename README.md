@@ -1,8 +1,11 @@
-# Rohbau: die runde Insel
+# Dollopelago
+
+*Eine Welt ohne Ecken. Form sie dir.*
+
+**Spielen: https://ercan1987.github.io/dollopelago/**
 
 Aufbau- und Craftingspiel aus der Ich-Perspektive, ganz ohne Würfel. Du saugst die Landschaft auf, mischst daraus im Betonmischer neue Materialien und formst Stränge, Kuppeln, Wände, Brücken, Türme, Röhren und Möbel. Fünf Inseln, acht Bewohner, ein fahrender Betonmischer und ein Kahn.
 
-Spielen: https://ercan1987.github.io/rohbau/insel/
 
 **Computer:** WASD laufen, Leertaste springen, linke Maustaste sprühen, rechte saugen, Mausrad Material, 1 bis 9 Form, E mischen, F ein- und aussteigen, Z zurück, Tab Buch, M Ton. **Handy:** links laufen, rechts umschauen, Knöpfe für Sprühen, Saugen, Hopp.
 
