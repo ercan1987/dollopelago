@@ -1,6 +1,6 @@
 # Stand von Dollopelago
 
-Zuletzt: 26.12.2026 (vierter Ausbau: endloses Archipel). Spielbar unter **https://ercan1987.github.io/dollopelago/**. In jedem neuen Chat zuerst diese Datei lesen.
+Zuletzt: 26.12.2026 (fünfter Ausbau: neues Bauwerkzeug und „Rund gegen Eckig“, Runde 1). Spielbar unter **https://ercan1987.github.io/dollopelago/**. In jedem neuen Chat zuerst diese Datei lesen.
 
 ## Was Ercan will (zuerst lesen)
 - **Bauen und Crafting nach der Minecraft-Idee in der Ich-Perspektive**, eigenständig, **rund statt viereckig**, darf weder aussehen noch sich anfühlen wie Minecraft
@@ -9,20 +9,32 @@ Zuletzt: 26.12.2026 (vierter Ausbau: endloses Archipel). Spielbar unter **https:
 - Ziel seit 26.12.2026, wörtlich: „komplett neue Qualitätsebene“, „Wir wollen das neue Minecraft sein“
 - Seit 26.12.2026 **komplett getrennt von Rohbau**: eigenes Repo, eigener Chat, eigener englischer Name
 
-## Offen: Fehlendes Spielziel, Vorschlag „Rund gegen Eckig“ (26.12.2026, NOCH NICHT FREIGEGEBEN)
-**Ercans Rückmeldung nach dem vierten Ausbau:** viel Potenzial, aber das Spielziel ist ihm immer noch nicht klar. Aufsaugen, unförmige Masse ausscheiden, wie ein Silver Surfer herumfliegen, „immer dasselbe“. Kein Überlebensdrang, kein Aufbaugefühl, keine belohnenden Errungenschaften.
+## Fünfter Ausbau: Bauwerkzeug und „Rund gegen Eckig“, Runde 1 (26.12.2026)
+**Was Ercan gesagt hat:** Spielziel unklar, Aufsaugen und unförmige Masse ausscheiden, herumfliegen wie ein Silver Surfer, „immer dasselbe“, kein Überlebensdrang, kein Aufbaugefühl, keine belohnenden Errungenschaften. Zum Vorschlag „Rund gegen Eckig“: „ja sehr gute ideen“. Dazu: Pistole und Formen sind „sehr unkontrolliert“, man baut „irgendwelche merkwürdigen formen“, es soll schöner und kontrollierter werden, „dass man auch sieht wo und was man da gerade baut bzw beschiesst“.
 
-**Ursache im Code:** Es gibt kein Leben und keine Gefahr. Der Tank hat keine Grenze. Schätze und Geschenke geben nur noch mehr Stoff. Die 18 Erfolge zeigen nur eine Meldung und schalten nichts frei. Federn, Schweben und Tempo gibt es fast sofort. Nach dem Fest steht oben nur noch „Entdecke 10 ferne Inseln“.
+**Bauwerkzeug** (`scripts/former.gd`, `shaders/geist.gdshader`)
+- Vor dem Drücken steht schon die echte Form in echter Größe und Farbe da, am Boden ein Ring, unter dem Fadenkreuz Name, Maß und Kosten. Rot, wenn der Stoff nicht reicht. **Gebaut wird genau die Vorschau, halbe Formen gibt es nicht mehr**
+- Größe kommt vom Zielen, nicht vom Halten: drücken, ziehen, loslassen. Antippen baut das Standardstück. Wände rasten in 15 Grad und an anderen Wandenden ein (`enden`)
+- Varianten je Form (`ARTEN`, Pfeile, gleiche Taste noch mal oder Q): Strang dünn, mittel, dick. Kuppel mit Tür. Wand und Ringmauer. Brücke, Rampe, Platte. Neue Form 10 (Taste 0): Tür und Fenster ausschneiden (`Welt.schneide`)
+- Freihand: Der Stift läuft dem Blick leicht nach (ruhige Linie), beginnt immer auf etwas Festem und schaut durch den eigenen frischen Strang hindurch (`_durch`). Vorher kroch er auf sich selbst zum Spieler, daher die Klumpen. Stehen bleiben lässt den Klecks wachsen
+- Saugen zeigt mit einem Ring, was gleich weg ist, und nennt Pflanzen, Tiere und Möbel beim Namen. Gebautes gibt zurück, was es gekostet hat (vorher das Dreifache)
+- Ring im Boden: Uniforms `ziel` und `zielf` in `boden`, `glas` und `gras`, gesetzt von `Spiel.ring()`. Die Vorschau dehnt feste Netze im Shader (`dehn`, `ring`, `bogen`), kein neues Netz je Bild
+- Flächen sind glatter: Richtung und Nischenschatten in `_teilnetz` werden genauer gerechnet. Dafür wurden die Netze in `insel.bin` neu gebacken, die Insel selbst ist unverändert, alte Links gehen
 
-**Vorschlag:** Würfel, die „Kanten“, machen die runde Welt eckig. Bilder in `konzept/` (nachgestellt mit `konzept/bilder.gd`, noch nicht spielbar).
-- **Ziel in einem Satz:** Halte deine Insel rund, lass den Urklecks wachsen, stürze die acht Würfeltürme und am Ende den Großen Würfel
-- **Überleben:** Nachts kommen Kanten übers Meer, fressen Bauten und Boden eckig und wollen zum Urklecks in der Inselmitte. Treffen sie den Spieler, bekommt er Ecken. Nach drei Treffern wacht er am Urklecks auf und verliert einen Teil des Tanks. Kein Hungerbalken (darf sich nicht wie Arbeit anfühlen)
-- **Stoffe bekommen einen Zweck:** Gummi schleudert Kanten zurück, Honig hält sie fest, Seife lässt sie ins Meer rutschen, Keramik hält Bisse aus, Leuchtstoff hält sie fern. Mischungen können beides (`Welt.kann`)
-- **Aufbau:** Der Urklecks wird gefüttert und wächst in Stufen. Jede Stufe ist sichtbar: Dorf, Bewohner mit Berufen, größerer Tank, neue Form
-- **Belohnung:** Tank anfangs klein. Schweben, Tempo, hohe Sprünge und Fahrzeuge muss man sich verdienen, je Würfelturm eine Fähigkeit. Acht Landschaften, acht Türme
-- **Bleibt:** Ich-Perspektive, alles rund, Mischen, Bewohner, Inseln, Teilen. Dazu ein Friedlich-Modus. Alte Spielstände behalten, was sie haben
+**Rund gegen Eckig, Runde 1** (`scripts/nacht.gd`, `scripts/kante.gd`)
+- **Ziel:** Der Urklecks in der Inselmitte soll wachsen und rund bleiben. Kanten (Würfel) kommen nachts in drei Wellen übers Meer und beißen sich zu ihm durch
+- Tag 240 s, Nacht höchstens 105 s, 50 s vorher roter Pfeil und Horn. Sind alle Kanten rund, geht sofort die Sonne auf. Nur auf der Heimatinsel und nur, wenn der Spieler dort ist
+- Kanten rund machen: einsaugen, besprühen (Zielen auf eine Kante schießt, egal welche Form gewählt ist) oder überfahren. Drei Größen, große zerfallen in drei kleine
+- Stoffe als Wand oder Schuss: Gummi schleudert zurück, Honig klebt fest, Seife lässt wegrutschen, Wolke hebt an, Keramik und Beton halten Bisse länger aus. Alles über `Welt.kann`, Mischungen können beides (`pralle`, `spruehe`)
+- **Murmeln** gibt es für Kanten, überstandene Nächte, Schätze (6) und Erfolge (5). Neben dem Urklecks fliegen sie von selbst zu ihm. Stufen bei 8, 25 und 60 Murmeln: Tank 900, 1500, 2500, 4000 je Stoff, ab Stufe 2 spuckt er selbst, das kleine Dorf ringsum wächst mit
+- Drei Treffer: umgekippt, ein Viertel vom Tank weg. Ist der Urklecks ohne Leben, wird er bis zum Morgen eckig und verliert die Hälfte der gesammelten Murmeln dieser Stufe. Sonst geht nichts verloren
+- Geschichte: neue Aufträge 23 bis 26 (erste Kante nach etwa einer Minute, füttern, erste Nacht, Stufe 2). Danach ist der Hunger des Urklecks das Dauerziel, bis Stufe 4
+- Optionen „Kanten: Aus, nur bauen“ (`einst.friedlich`), dann stecken Murmeln in den Beerenblasen. Alte Spielstände behalten ihren Vorrat, der Urklecks stellt sich vor und die erste Nacht kommt bald danach
+- Werte zum Nachstellen stehen oben in `nacht.gd` und `kante.gd`. Rechenzeit in Nacht 5 im Mittel 1 ms je Bild
 
-**Reihenfolge:** Runde 1 Nacht, Kanten, Urklecks mit drei Stufen, Tankgrenze, nur Heimatinsel. Danach soll Ercan spielen und urteilen. Runde 2 Türme und Fähigkeiten. Runde 3 Berufe, Großer Würfel, Endlosmodus.
+**Als Nächstes, erst nach Ercans Urteil:** Runde 2 mit Würfeltürmen auf den acht Landschaften, jeder bringt eine Fähigkeit (Schweben, Tempo, hohe Sprünge dann nicht mehr von Anfang an). Runde 3 mit Berufen für Bewohner, Großem Würfel als Ende und immer schwereren Nächten. Bilder der Idee in `konzept/`.
+**Nicht geprüft:** echtes Handy und iPhone, ob die Nächte für Menschen richtig schwer sind (Testspieler zielen perfekt), Nachtmusik mit dem Ohr.
+**Falle:** In GDScript hängt bei `if a: x; if b: y; z` in einer Zeile auch `z` am inneren `if`. `python3 tools/fallen.py` findet solche Stellen in neuem Code. Hat diesmal zwei echte Fehler gefunden, vor jedem Veröffentlichen laufen lassen
 
 ## Name
 - **Dollopelago** = dollop (Klecks) + archipelago (Inselgruppe). Ercan wollte einen Namen, den es im Netz noch nie gab

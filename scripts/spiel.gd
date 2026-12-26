@@ -530,6 +530,7 @@ func _platz(dt: float) -> void:
 	if not Welt.drin(Vector3.ZERO, 20): return
 	var f := sp.faehrt != null and sp.faehrt != de.kahn
 	for p in de.blasen_schritt(dt, t, (au.nr == 10 or au.vorbei(10)) and not nacht_.laeuft, sp.position + Vector3(0, -.6, 0) + (sp.faehrt.vorn() if f else Vector3(0, 1.4, 0)), 3.0 if f else 1.7):
+		if nacht_.friedlich(): nacht_.streu(p, 1)      # ohne Nächte kommen die Murmeln aus den Blasen
 		taschen.saft += 1; hud.sage(["Platsch! Eine Beere!", "Und noch eine!", "Blubb!", "Volltreffer!"][de.geplatzt % 4]); Sfx.play("plopp", 0, .7 + de.geplatzt % 5 * .12); Sfx.play("matsch", -8, 1.5); sp.ruck = .4; brumm(35); au.erfolg("blasen", de.geplatzt)
 		for i in 34: funke(p, Vector3(randf_range(-5, 5), randf_range(1, 7), randf_range(-5, 5)), Welt.GUMMI, 1.1)
 ## Fahrzeuge in der Nähe, Lava, Stupser, höchster Bau

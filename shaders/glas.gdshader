@@ -14,5 +14,5 @@ void fragment() {
 	float bunt = smoothstep(0.02, 0.12, distance(COLOR.rgb, vec3(0.659, 0.902, 0.918)));      // gefärbtes Glas aus Mischungen
 	ALBEDO = mix(mix(mix(vec3(0.62, 0.93, 0.95), COLOR.rgb * 0.95, bunt), vec3(1.0), r * 0.5 + g), vec3(0.35, 0.45, 0.75), nacht * 0.6);
 	ALPHA = clamp(0.20 + bunt * 0.28 + r * 0.6 + g * 0.5, 0.0, 0.9);
-	if (zielf.a > 0.0) { vec3 zd = wo - ziel.xyz; float l = (ziel.w < 0.0 ? length(zd.xz) + step(7.0, abs(zd.y)) * 99.0 : length(zd)) - abs(ziel.w); float br = max(0.045, fwidth(l) * 1.6); float k = zielf.a * (smoothstep(0.0, -br, l) * 0.3 + smoothstep(br * 1.6, br * 0.6, abs(l)) * 0.7); ALBEDO = mix(ALBEDO, zielf.rgb, k); ALPHA = max(ALPHA, k); }
+	if (zielf.a > 0.0) { vec3 zd = wo - ziel.xyz; float l = (ziel.w < 0.0 ? length(zd.xz) + step(7.0, abs(zd.y)) * 99.0 : length(zd)) - abs(ziel.w); float br = clamp(fwidth(l) * 1.6, 0.045, 0.15); float k = zielf.a * (smoothstep(0.0, -br, l) * 0.3 + smoothstep(br * 1.6, br * 0.6, abs(l)) * 0.7); ALBEDO = mix(ALBEDO, zielf.rgb, k); ALPHA = max(ALPHA, k); }
 }
