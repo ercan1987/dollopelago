@@ -4,13 +4,14 @@ var g: Spiel
 func warte(n: int) -> void: for i in n: await get_tree().process_frame
 func _ready() -> void:
 	var a := OS.get_cmdline_user_args(); g = load("res://scenes/main.tscn").instantiate(); add_child(g); await warte(8); g.los(); await warte(20); var fehler := 0; if DisplayServer.get_name() != "headless": RenderingServer.render_loop_enabled = false
-	g.formen_frei = 9; g.auftrag = 13; g.tageszeit = 200; g.nacht_.kennt = true; g.nacht_.satt = 3; g.w.rueck.append({}); for m in 14: g.lager[m] = 200
+	g.formen_frei = 9; g.auftrag = 13; g.tageszeit = 200; g.nacht_.kennt = true; g.nacht_.satt = 3; g.w.rueck.append({"t": {}, "lager": {}}); for m in 14: g.lager[m] = 200
 	for x in a:
 		var t := x.split("x"); if t.size() != 2 or not t[0].is_valid_int(): continue
 		get_window().size = Vector2i(int(t[0]), int(t[1]))
-		for fall in ["spruehen", "wand", "nacht", "moebel", "mischer", "vorlage", "gross", "links", "buch", "karte", "optionen"]:
+		for fall in ["spruehen", "wand", "nacht", "moebel", "mischer", "vorlage", "leiste", "fein", "fein2", "gross", "links", "buch", "karte", "optionen"]:
 			g.einst.gross = fall == "gross"; g.einst.links = fall == "links"; g.stand = "buch" if fall in ["buch", "karte", "optionen"] else "spiel"; g.hud.buch_tab = 1 if fall == "buch" else 2 if fall == "optionen" else 0
-			g.nacht_.laeuft = fall == "nacht"; g.nacht_.murmeln = 128; g.form = 2 if fall == "wand" else 4 if fall == "moebel" else 7 if fall == "vorlage" else 0; g.sp.position = g.de.mischer.position + (Vector3(2.8, 0, 2.2) if fall == "mischer" else Vector3(9, 1, 4)); await warte(40)
+			g.nacht_.laeuft = fall == "nacht"; g.nacht_.murmeln = 128; g.fo.aus(); g.werkzeug({"wand": "wand", "moebel": "moebel", "vorlage": "stempel", "leiste": "kuppel_tuer", "fein": "bogenwand", "fein2": "haus"}.get(fall, "strang")); g.hud.funk_t = 0.0 if fall in ["leiste", "vorlage"] else 99.0; if fall.begins_with("fein"): g.fo.fest = {"a": g.sp.position + Vector3(-5, 0, 0), "b": g.sp.position + Vector3(-5, 0, 4), "v": 0.0, "w": .6, "h": 2.2, "r": 2.8, "d": 0.0, "y": g.sp.position.y, "rast": false}
+			g.sp.position = g.de.mischer.position + (Vector3(2.8, 0, 2.2) if fall == "mischer" else Vector3(9, 1, 4)); await warte(40)
 			g.au.rita.position = g.sp.position + Basis(Vector3.UP, g.sp.dreh) * Vector3(-1.2, 0, -4); g.au.rita.sag("Früher war hier alles Beton und Papierkram.")
 			g.hud.sage("Was für eine Aussicht! Da oben winkt ja jemand!"); await warte(12); var k: Dictionary = g.hud._kn; var l := k.keys(); var schlecht := []
 			for i in l.size():

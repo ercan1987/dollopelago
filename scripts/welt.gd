@@ -130,6 +130,7 @@ func kopiere(mitte: Vector3, radius: float, anker: Variant = null, mind := 30) -
 ## Kopiertes aus der Welt herausnehmen (es fährt jetzt), der Boden darunter bleibt
 func entferne(v: Dictionary) -> void:
 	var g: int = v.g; var h: int = v.h; var ha := g / 2; var c: Vector3i = v.ort; var a := Vector3i(maxi(2, c.x - ha - 1), maxi(2, c.y - 2), maxi(2, c.z - ha - 1)); var b := Vector3i(mini(N - 3, c.x + ha + 1), mini(NY - 4, c.y + h + 1), mini(N - 3, c.z + ha + 1))
+	_merke(a.x - 1, a.y - 1, a.z - 1, b.x + 1, b.y + 1, b.z + 1)
 	for y in h:
 		for z in g:
 			for x in g:
@@ -140,7 +141,7 @@ func entferne(v: Dictionary) -> void:
 			for x in range(a.x, b.x + 1):
 				var i := x + z * N + y * NN; if S[i] < 128: continue
 				if S[i - 1] > 127 and S[i + 1] > 127 and S[i - N] > 127 and S[i + N] > 127 and S[i - NN] > 127 and S[i + NN] > 127: S[i] = 255
-	_merke(a.x - 1, a.y - 1, a.z - 1, b.x + 1, b.y + 1, b.z + 1); glaette(a - Vector3i.ONE, b + Vector3i.ONE); _melde(a - Vector3i.ONE, b + Vector3i.ONE)
+	glaette(a - Vector3i.ONE, b + Vector3i.ONE); _melde(a - Vector3i.ONE, b + Vector3i.ONE)
 static var _lose: Array = []
 static var _rau: ImageTexture
 ## Dasselbe Rauschen, das die Inseln formt, färbt auch den Boden. Eine Textur ist am Handy viel billiger als gerechnetes Rauschen
@@ -248,6 +249,7 @@ func _lokal(k: int) -> int:
 	elif ecke == Vector2i.ZERO: return k
 	x -= ecke.x * 4; z -= ecke.y * 4; return x + z * B + y * B * B if x >= 0 and z >= 0 and x < B and z < B else -1
 func _schreib(b: int, o: PackedByteArray) -> void:
+	wandel += 1
 	var x := b % B * 8; var z := (b / B) % B * 8; var y := b / (B * B) * 8; var q := 0
 	for j in 8:
 		for k in 8:
@@ -294,6 +296,7 @@ func _merke(x0: int, y0: int, z0: int, x1: int, y1: int, z1: int) -> void:
 			for x in range(x0 >> 3, (x1 >> 3) + 1):
 				var b := x + z * B + y * B * B; var k := _key(b); _offen[k] = true
 				if rueck.size() and not rueck[-1].t.has(k): rueck[-1].t[k] = _lies(b)
+var wandel := 0                   # zählt jede Änderung am Boden, damit sich andere etwas merken können
 func alles() -> void: for i in _block.size(): _schmutz[i] = true
 
 # ---------- Abfragen (Meter) ----------
@@ -333,7 +336,8 @@ static func form(f: String, p: Vector3, a: Vector3, b: Vector3, r: float, h: flo
 	match f:
 		"strang": var e := b - a; var t := clampf((p - a).dot(e) / maxf(.001, e.length_squared()), 0, 1); return p.distance_to(a + e * t) - r
 		"kuppel":
-			var q := p - a; var d := absf(q.length() - h) - r; return maxf(d, -q.y - 2.6)
+			var q := p - a; var st := b.y - a.y; if st < .1 or absf(st - 1) < .02: return maxf(absf(q.length() - h) - r, -q.y - 2.6)
+			var k := Vector3(q.x, q.y / st, q.z); var l := k.length(); return maxf(absf((l - h) * l / maxf(.001, Vector3(k.x, k.y / st, k.z).length())) - r, -q.y - 2.6)      # gestreckt oder flach
 		"wand":
 			var e := Vector2(b.x - a.x, b.z - a.z); var q := Vector2(p.x - a.x, p.z - a.z); var t := clampf(q.dot(e) / maxf(.001, e.length_squared()), 0, 1); var y := p.y - lerpf(a.y, b.y, t)
 			var u := q.distance_to(e * t) - r * .2; var w := maxf(-y - 2.0, y - h + r * .8); return Vector2(maxf(u, 0), maxf(w, 0)).length() + minf(maxf(u, w), 0) - r * .8
@@ -347,6 +351,38 @@ static func form(f: String, p: Vector3, a: Vector3, b: Vector3, r: float, h: flo
 			var u := q.distance_to(e * t) - h; var w := absf(y) - r * .4; return Vector2(maxf(u, 0), maxf(w, 0)).length() + minf(maxf(u, w), 0) - r * .6
 		"platte":      # runde Scheibe, a liegt auf der Oberseite, h ist der Radius
 			var q := p - a; var u := Vector2(q.x, q.z).length() - h + r * .6; var w := absf(q.y + r) - r * .4; return Vector2(maxf(u, 0), maxf(w, 0)).length() + minf(maxf(u, w), 0) - r * .6
+		"bogenwand":      # Mauer auf einem Kreisbogen. b roh: Radius, halber Winkel, Richtung
+			var q := p - a; var wi := clampf(wrapf(atan2(q.z, q.x) - b.z, -PI, PI), -b.y, b.y); var u := Vector2(q.x - cos(b.z + wi) * b.x, q.z - sin(b.z + wi) * b.x).length() - r * .2; var w := maxf(-q.y - 2.0, q.y - h + r * .8); return Vector2(maxf(u, 0), maxf(w, 0)).length() + minf(maxf(u, w), 0) - r * .8
+		"zinnen":      # Wand mit runden Zinnen obenauf
+			var e := Vector2(b.x - a.x, b.z - a.z); var l := maxf(.01, e.length()); e /= l; var q := Vector2(p.x - a.x, p.z - a.z); var s := q.dot(e); var v := q.cross(e); var y := p.y - lerpf(a.y, b.y, clampf(s / l, 0, 1))
+			var n := maxi(1, roundi(l / 4.4)); return minf(form("wand", p, a, b, r, h), Vector3(s - clampf(roundf(s / l * n), 0, n) * l / n, y - h - .5, v).length() - r * 1.35)
+		"tor":      # Torbogen: zwei runde Pfeiler und ein Halbkreis darüber
+			var e := Vector2(b.x - a.x, b.z - a.z); var l := maxf(.01, e.length()); e /= l; var q := Vector2(p.x - a.x, p.z - a.z); var x := q.dot(e) - l * .5; var y := p.y - (a.y + b.y) * .5; var hs := maxf(1.0, h - l * .5)
+			var u := absf(absf(x) - l * .5) if y < hs else absf(Vector2(x, y - hs).length() - l * .5); return maxf(Vector2(u, q.cross(e)).length() - r, -y - 3.0)
+		"treppe":      # b.y gegen a.y bestimmt die Stufen, etwa eine Zelle hoch
+			var e := Vector2(b.x - a.x, b.z - a.z); var l := maxf(.01, e.length()); e /= l; var q := Vector2(p.x - a.x, p.z - a.z); var s := q.dot(e); var n := maxi(1, roundi(absf(b.y - a.y))); var t := clampf(s / l, 0, 1); var st := floorf(minf(t, .999) * n)
+			return maxf(maxf(absf(q.cross(e)) - h, maxf(-s, s - l)), maxf(p.y - lerpf(a.y, b.y, (st + (1.0 if b.y > a.y else 0.0)) / n), lerpf(a.y, b.y, t) - 2.6 - p.y))
+		"haus":      # Rundhaus: Wand und Dach mit Überstand. b.x - a.x ist der Radius, h die Wandhöhe
+			var q := p - a; var l := Vector2(q.x, q.z).length(); var R := b.x - a.x; var u := absf(l - R) - r * .2; var w := maxf(-q.y - 2.0, q.y - h); var S := R * 1.2 + 1.4
+			return minf(Vector2(maxf(u, 0), maxf(w, 0)).length() + minf(maxf(u, w), 0) - r * .8, maxf(absf(Vector2(l, q.y - h + sqrt(S * S - (R + 1.2) * (R + 1.2))).length() - S) - r, h - .7 - q.y))
+		"zelt":      # hohler Kegel, h ist die Spitze
+			var q := p - a; var R := b.x - a.x; return maxf(absf((Vector2(q.x, q.z).length() * h + q.y * R - R * h) / sqrt(h * h + R * R)) - r, -q.y - 2.4)
+		"kegel":
+			var q := p - a; var R := b.x - a.x; return maxf((Vector2(q.x, q.z).length() * h + q.y * R - R * h) / sqrt(h * h + R * R), -q.y - 2.0) - .6
+		"schale":      # halbe hohle Kugel, a ist die Mitte des Randes
+			var q := p - a; return maxf(absf(q.length() - h) - r, q.y - r * .3)
+		"hut":      # Pilzhut, a ist die Mitte der Unterseite
+			var q := p - a; var R := b.x - a.x; return maxf((Vector3(q.x / R, q.y / h, q.z / R).length() - 1) * minf(R, h), -q.y)
+		"zylinder": var q := p - a; return maxf(Vector2(q.x, q.z).length() - r, maxf(-q.y, q.y - h))
+		"wendel":      # freie Wendeltreppe um eine Säule
+			var q := Vector2(p.x - a.x, p.z - a.z); var y := p.y - a.y; var l := q.length(); var d := maxf(l - .95, maxf(-y - 2.6, y - h - 1.0)); if l > 7.5: return maxf(d, l - 5.8)
+			var g := fposmod(atan2(q.y, q.x) - atan2(b.z - a.z, b.x - a.x), TAU) / TAU * STEIG; var e := fposmod(y - g + STEIG * .5, STEIG) - STEIG * .5
+			if y - e < h + .2 and y - e > -1.0: d = minf(d, maxf(absf(e) - .9, l - 5.8))
+			return d
+		"rutsche":      # offene halbe Röhre, h ist der Radius
+			var e := b - a; var l := maxf(.01, e.length()); var t := (p - a).dot(e) / l; var q := p - a - e / l * t; return maxf(maxf(absf(q.length() - h) - r, q.y - r * .3), maxf(-t, t - l))
+		"tunnel":      # zum Ausbohren: Röhre mit flachem Boden, h ist der Radius
+			var e := b - a; var l := maxf(.01, e.length()); var t := clampf((p - a).dot(e) / l, 0, l); var q := p - a - e / l * t; return maxf(q.length() - h, -q.y - h * .72)
 		"turm":
 			# Hohler Turm mit Wendelrampe, Türöffnung und Aussichtsplatte. b zeigt zur Tür
 			var q := Vector2(p.x - a.x, p.z - a.z); var y := p.y - a.y; var l := q.length(); var wand := maxf(absf(l - 5.8) - r, maxf(-y - 2.6, y - h - 2.4)); var tuer := Vector2(b.x - a.x, b.z - a.z).normalized() * 5.8
@@ -358,27 +394,35 @@ static func form(f: String, p: Vector3, a: Vector3, b: Vector3, r: float, h: flo
 				d = minf(d, maxf(absf(y + .6) - 1.0, l - 5.8))
 			return minf(wand, d)
 		"roehre":
-			var e := b - a; var l := maxf(.01, e.length()); var t := (p - a).dot(e) / l; return maxf(absf(p.distance_to(a + e / l * t) - 3.95) - r, maxf(-t, t - l))
+			var e := b - a; var l := maxf(.01, e.length()); var t := (p - a).dot(e) / l; return maxf(absf(p.distance_to(a + e / l * t) - (h if h > 0 else 3.95)) - r, maxf(-t, t - l))
 	return 99.0
 const STEIG := 8.6                 # Zellen je Umdrehung der Wendelrampe
 static func rahmen(f: String, a: Vector3, b: Vector3, r: float, h: float) -> AABB:
 	var g := r + 3.2
 	match f:
-		"kuppel": return AABB(a - Vector3(h + g, 6, h + g), Vector3((h + g) * 2, h + g + 6, (h + g) * 2))
+		"kuppel": var st := b.y - a.y; return AABB(a - Vector3(h + g, 6, h + g), Vector3((h + g) * 2, h * (st if st > .1 else 1.0) + g + 6, (h + g) * 2))
+		"bogenwand": var q := b.x + g; return AABB(a - Vector3(q, 5, q), Vector3(q * 2, h + g + 5, q * 2))
+		"zinnen", "tor": var k := AABB(a, Vector3.ZERO).expand(b); return AABB(k.position - Vector3(g, 5, g), k.size + Vector3(g * 2, h + g + 7, g * 2))
+		"haus", "zelt", "kegel": var q := b.x - a.x + g + 2; return AABB(a - Vector3(q, 5, q), Vector3(q * 2, h + g + 5 + (q * .6 if f == "haus" else 1.0), q * 2))
+		"schale": return AABB(a - Vector3.ONE * (h + g), Vector3((h + g) * 2, h + g + 2, (h + g) * 2))
+		"hut": var q := b.x - a.x + 3; return AABB(a - Vector3(q, 2, q), Vector3(q * 2, h + 5, q * 2))
+		"zylinder": return AABB(a - Vector3(g, 2, g), Vector3(g * 2, h + 4, g * 2))
+		"wendel": return AABB(a - Vector3(6 + g, 5, 6 + g), Vector3((6 + g) * 2, h + 9, (6 + g) * 2))
+		"rutsche", "tunnel": return AABB(a, Vector3.ZERO).expand(b).grow(h + g)
 		"wand": var k := AABB(a, Vector3.ZERO).expand(b); return AABB(k.position - Vector3(g, 5, g), k.size + Vector3(g * 2, h + g + 5, g * 2))
 		"bruecke": var k := AABB(a, Vector3.ZERO).expand(b); var l := Vector2(b.x - a.x, b.z - a.z).length() * .13; return AABB(k.position - Vector3(h + g, g + 1, h + g), k.size + Vector3((h + g) * 2, l + g * 2 + 1, (h + g) * 2))
 		"ring": var q := b.x - a.x + g; return AABB(a - Vector3(q, 1, q), Vector3(q * 2, h + g + 1, q * 2))
-		"rampe": var k := AABB(a, Vector3.ZERO).expand(b); return AABB(k.position - Vector3(h + g, g + 1, h + g), k.size + Vector3((h + g) * 2, g * 2 + 1, (h + g) * 2))
+		"rampe", "treppe": var k := AABB(a, Vector3.ZERO).expand(b); return AABB(k.position - Vector3(h + g, g + 1, h + g), k.size + Vector3((h + g) * 2, g * 2 + 1, (h + g) * 2))
 		"platte": return AABB(a - Vector3(h + g, r * 2 + 3, h + g), Vector3((h + g) * 2, r * 2 + 6, (h + g) * 2))
 		"turm": return AABB(a - Vector3(6 + g, 6, 6 + g), Vector3((6 + g) * 2, h + 12, (6 + g) * 2))
-		"roehre": return AABB(a, Vector3.ZERO).expand(b).grow(4 + g)
+		"roehre": return AABB(a, Vector3.ZERO).expand(b).grow(maxf(4, h) + g)
 	return AABB(a, Vector3.ZERO).expand(b).grow(g)
 
 ## Wie weich eine Form in ihre Umgebung übergeht. Freihand verschmilzt, Wände und Kuppeln behalten eine klare Kante
 const WEICH := {"strang": 44, "roehre": 30}
 ## Trägt eine Schicht der Form auf (y in Zellen). Rückgabe: neu gefüllte Zellen
 func auftrag(f: String, a: Vector3, b: Vector3, r: float, h: float, m: int, y0: int, y1: int) -> int:
-	var k := rahmen(f, a, b, r, h); var x0 := maxi(1, floori(k.position.x)); var x1 := mini(N - 2, ceili(k.end.x)); var z0 := maxi(1, floori(k.position.z)); var z1 := mini(N - 2, ceili(k.end.z)); y0 = maxi(1, y0); y1 = mini(NY - 3, y1); var neu := 0; var klar := KLAR[m] == 1; var hohl := f == "roehre"; var ww: int = WEICH.get(f, 18); var e := b - a; var el := maxf(.01, e.length()); e /= el
+	var k := rahmen(f, a, b, r, h); var x0 := maxi(1, floori(k.position.x)); var x1 := mini(N - 2, ceili(k.end.x)); var z0 := maxi(1, floori(k.position.z)); var z1 := mini(N - 2, ceili(k.end.z)); y0 = maxi(1, y0); y1 = mini(NY - 3, y1); var neu := 0; var klar := KLAR[m] == 1; var hohl := f in ["roehre", "rutsche"]; var hr := h if h > 0 else 3.95; var ww: int = WEICH.get(f, 18); var e := b - a; var el := maxf(.01, e.length()); e /= el
 	if y1 < y0 or x1 < x0 or z1 < z0: return 0
 	_merke(x0, y0, z0, x1, y1, z1); var lx := 999; var ly := 999; var lz := 999; var hx := -1; var hy := -1; var hz := -1
 	for y in range(y0, y1 + 1):
@@ -397,7 +441,7 @@ func auftrag(f: String, a: Vector3, b: Vector3, r: float, h: float, m: int, y0: 
 						S[i] = w
 						if w < 170: lx = mini(lx, x); hx = maxi(hx, x); ly = mini(ly, y); hy = maxi(hy, y); lz = mini(lz, z); hz = maxi(hz, z)
 				if hohl:      # Röhren bohren sich durch Berge
-					var t := (Vector3(x, y, z) - a).dot(e); var c := 3.95 - r - Vector3(x, y, z).distance_to(a + e * t); c = minf(c, minf(t + 1.0, el + 1.0 - t))
+					var t := (Vector3(x, y, z) - a).dot(e); var c := hr - r - Vector3(x, y, z).distance_to(a + e * t); c = minf(c, minf(t + 1.0, el + 1.0 - t))
 					if c > -3.0: S[i] = maxi(S[i], clampi(int(128 + c * K), 0, 255))
 				i += 1
 	if hohl: _melde(Vector3i(x0, y0, z0), Vector3i(x1, y1, z1))
@@ -424,6 +468,98 @@ func saug(p: Vector3, r: float) -> Dictionary:
 	if hx >= 0: _melde(Vector3i(lx, ly, lz), Vector3i(hx, hy, hz))
 	return o
 
+## Gegenteil von auftrag: nimmt eine Schicht der Form weg. Rückgabe: Menge je Material
+func abtrag(f: String, a: Vector3, b: Vector3, r: float, h: float, y0: int, y1: int) -> Dictionary:
+	var k := rahmen(f, a, b, r, h); var x0 := maxi(1, floori(k.position.x)); var x1 := mini(N - 2, ceili(k.end.x)); var z0 := maxi(1, floori(k.position.z)); var z1 := mini(N - 2, ceili(k.end.z)); y0 = maxi(5, y0); y1 = mini(NY - 3, y1); var o := {}
+	if y1 < y0 or x1 < x0 or z1 < z0: return o
+	_merke(x0, y0, z0, x1, y1, z1); var an := false
+	for y in range(y0, y1 + 1):
+		for z in range(z0, z1 + 1):
+			var i := x0 + z * N + y * NN
+			for x in range(x0, x1 + 1):
+				var v := S[i]
+				if v < 255:
+					var d := form(f, Vector3(x, y, z), a, b, r, h)
+					if d < 3.0:
+						var n := clampi(int(128 - d * K), 0, 255)
+						if n > v:
+							if v < 128 and n > 127: o[M[i]] = o.get(M[i], 0) + 1
+							S[i] = n; an = true
+				i += 1
+	if an: _melde(Vector3i(x0, y0, z0), Vector3i(x1, y1, z1))
+	return o
+## Kneten mit einem weichen Pinsel: glaetten, heben, senken, ebnen (auf Höhe hy), faerben (mit m). Rückgabe: {neu, weg} je Material
+func knete_pinsel(art: String, p: Vector3, rad: float, stark: float, hy := 0.0, m := 0) -> Dictionary:
+	var c := (p - O) / V; rad /= V; hy = (hy - O.y) / V; var g := ceili(rad) + 1; var x0 := maxi(2, int(c.x) - g); var x1 := mini(N - 3, int(c.x) + g + 1); var y0 := maxi(6, int(c.y) - g); var y1 := mini(NY - 4, int(c.y) + g + 1); var z0 := maxi(2, int(c.z) - g); var z1 := mini(N - 3, int(c.z) + g + 1); var neu := {}; var weg := {}
+	if y1 < y0 or x1 < x0 or z1 < z0: return {"neu": neu, "weg": weg}
+	_merke(x0, y0, z0, x1, y1, z1); var alt := PackedByteArray()
+	if art == "glaetten": alt = S.slice((y0 - 1) * NN, (y1 + 2) * NN)
+	var o0 := (y0 - 1) * NN; var r2 := rad * rad; var halt := 0.0
+	if art == "glaetten":      # Mittelwerte allein fressen dünne Wände auf: den Schwund ausrechnen und wieder dazugeben
+		var n := 0; var su := 0.0
+		for y in range(y0, y1 + 1):
+			for z in range(z0, z1 + 1):
+				for x in range(x0, x1 + 1):
+					var j := x + z * N + y * NN - o0; var v: int = alt[j]; if v < 50 or v > 190 or (y - c.y) * (y - c.y) + (z - c.z) * (z - c.z) + (x - c.x) * (x - c.x) > r2: continue
+					n += 1; su += v - (alt[j - 1] + alt[j + 1] + alt[j - N] + alt[j + N] + alt[j - NN] + alt[j + NN]) / 6.0
+		if n: halt = clampf(su / n, -24, 24)
+	for y in range(y0, y1 + 1):
+		for z in range(z0, z1 + 1):
+			var e := (y - c.y) * (y - c.y) + (z - c.z) * (z - c.z)
+			for x in range(x0, x1 + 1):
+				var d2 := (e + (x - c.x) * (x - c.x)) / r2; if d2 >= 1: continue
+				var i := x + z * N + y * NN; var v: int = S[i]; var w: float = v; var f := (1 - d2) * (1 - d2) * stark
+				match art:
+					"glaetten": var j := i - o0; w = lerpf(v, (alt[j - 1] + alt[j + 1] + alt[j - N] + alt[j + N] + alt[j - NN] + alt[j + NN]) / 6.0 + halt, minf(1, f * 1.6)); if w > v and v < 200 and _duenn(i): w = v
+					"heben": if v < 250: w = v - f * K
+					"senken": w = v + f * K
+					"ebnen": w = lerpf(v, clampf(128 + (y - hy) * K, 0, 255), minf(1, f * 1.4))
+					"faerben":
+						if v < 128 and M[i] != m and d2 < .8: neu[m] = neu.get(m, 0) + 1; M[i] = m
+						continue
+				var n := clampi(roundi(w), 0, 255); if n == v: continue
+				if v > 127 and n < 128:      # neue Zelle: Stoff vom Nachbarn
+					var q := 0; for j: int in [i - NN, i + NN, i - 1, i + 1, i - N, i + N]: if S[j] < 128: q = M[j]; break
+					if q == 0: continue
+					M[i] = q; neu[q] = neu.get(q, 0) + 1
+				elif v < 128 and n > 127: weg[M[i]] = weg.get(M[i], 0) + 1
+				S[i] = n
+	_melde(Vector3i(x0, y0, z0), Vector3i(x1, y1, z1)); return {"neu": neu, "weg": weg}
+## Gehört die Zelle zu einer dünnen Schale oder liegt sie direkt daran? Die wird beim Glätten nur gefüllt, nie abgetragen
+func _duenn(i: int) -> bool:
+	if S[i] > 127:
+		var q := 0
+		for j: int in [i - NN, i + NN, i - 1, i + 1, i - N, i + N]: if S[j] < 128: q = j; break
+		if q == 0: return false
+		i = q
+	for d: int in [1, N, NN]:
+		var l := 1; var j := i + d
+		while l < 5 and S[j] < 128: l += 1; j += d
+		j = i - d
+		while l < 5 and S[j] < 128: l += 1; j -= d
+		if l < 4: return true
+	return false
+func _von_hand(i: int) -> bool: return S[i] < 128 and (GEB[M[i]] == 1 or M[i] > 0 and M[i] < 4 and not _natur(i % N, i / NN, (i / N) % N, M[i]))
+## Das ganze gebaute Ding, zu dem die Stelle p gehört, als Vorlage. null: nichts Gebautes. Zu groß: {"gross": true}
+func ding(p: Vector3, mind := 8, weit := 24) -> Variant:
+	var c := Vector3i(((p - O) / V).round()); var start := -1; var bd := 99.0
+	for y in range(-2, 3): for z in range(-2, 3): for x in range(-2, 3):
+		var q := c + Vector3i(x, y, z); if q.x < 3 or q.z < 3 or q.y < 3 or q.x > N - 4 or q.z > N - 4 or q.y > NY - 5: continue
+		var i := q.x + q.z * N + q.y * NN; var d := Vector3(x, y, z).length_squared(); if d < bd and _von_hand(i): bd = d; start = i
+	if start < 0: return null
+	var da := {start: true}; var L := PackedInt32Array([start]); var k := 0; var lo := Vector3i(999, 999, 999); var hi := Vector3i.ZERO; var rand := {}; var zahl := {}
+	while k < L.size():
+		var i := L[k]; k += 1; var x := i % N; var z := (i / N) % N; var y := i / NN; lo = Vector3i(mini(lo.x, x), mini(lo.y, y), mini(lo.z, z)); hi = Vector3i(maxi(hi.x, x), maxi(hi.y, y), maxi(hi.z, z)); zahl[M[i]] = zahl.get(M[i], 0) + 1
+		if hi.x - lo.x > weit * 2 or hi.z - lo.z > weit * 2 or L.size() > 13000: return {"gross": true}
+		if x < 3 or z < 3 or y < 3 or x > N - 4 or z > N - 4 or y > NY - 5: continue
+		for j: int in [i - 1, i + 1, i - N, i + N, i - NN, i + NN]:
+			if da.has(j): continue
+			if S[j] > 127: rand[j] = true; continue
+			if _von_hand(j): da[j] = true; L.append(j)
+	if L.size() < mind: return null
+	var mx := (lo.x + hi.x) / 2; var mz := (lo.z + hi.z) / 2; var ha := maxi(maxi(hi.x - mx, mx - lo.x), maxi(hi.z - mz, mz - lo.z)) + 2; var g := ha * 2 + 1; var h := hi.y - lo.y + 3; var s2 := PackedByteArray(); s2.resize(g * g * h); s2.fill(255); var m2 := PackedByteArray(); m2.resize(s2.size())
+	for e: Array in [L, rand.keys()]: for i: int in e: var x := i % N - mx + ha; var z := (i / N) % N - mz + ha; var y := i / NN - lo.y + 1; var j := x + z * g + y * g * g; s2[j] = S[i]; m2[j] = M[i]
+	return {"g": g, "h": h, "s": s2, "m": m2, "n": zahl, "haupt": zahl.keys().reduce(func(o: int, q: int) -> int: return q if zahl[q] > zahl[o] else o, zahl.keys()[0]), "ort": Vector3i(mx, lo.y, mz), "zellen": da.merged(rand)}
 ## Schneidet eine saubere Öffnung. p: Mitte unten (Tür) oder Mitte (Fenster), d: waagerecht in die Wand hinein, Maße in Metern
 func schneide(p: Vector3, d: Vector3, halb: float, hoch: float, tief_: float, rund := false) -> Dictionary:
 	var c := (p - O) / V; halb /= V; hoch /= V; tief_ /= V; var o := {}; var g := int(maxf(maxf(halb, tief_), hoch if rund else 1.0)) + 4; var x0 := maxi(1, int(c.x) - g); var x1 := mini(N - 2, int(c.x) + g); var z0 := maxi(1, int(c.z) - g); var z1 := mini(N - 2, int(c.z) + g); var y0 := maxi(5, int(c.y - (halb if rund else 0.0)) - 3); var y1 := mini(NY - 3, int(c.y + (halb if rund else hoch)) + 4)
@@ -461,6 +597,7 @@ func beiss(p: Vector3, halb: float) -> int:
 
 var tief := {}                     # Zeilen, deren Wassertiefe neu gelesen werden muss
 func _melde(a: Vector3i, b: Vector3i) -> void:
+	wandel += 1
 	for y in range(maxi(0, a.y - 1) >> 3, mini(NY - 1, b.y + 1) / 8 + 1): for z in range(maxi(0, a.z - 1) >> 3, mini(N - 1, b.z + 1) / 8 + 1): for x in range(maxi(0, a.x - 1) >> 3, mini(N - 1, b.x + 1) / 8 + 1): if ecke == Vector2i.ZERO or (x > 0 and z > 0 and x < B - 1 and z < B - 1): _schmutz[x + z * B + y * B * B] = true
 	for z in range(maxi(0, a.z), mini(N - 1, b.z) + 1): tief[z] = true
 

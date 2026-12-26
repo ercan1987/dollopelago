@@ -1,7 +1,7 @@
 class_name Spiel
 extends Node3D
 ## Dollopelago. Aufsaugen, mischen, formen. Hier: Ablauf, Pistole, Formen, Aufträge, Licht, Eingabe
-const FORMEN := [["strang", "Strang"], ["kuppel", "Kuppel"], ["wand", "Wand"], ["bruecke", "Brücke"], ["moebel", "Möbel"], ["turm", "Turm"], ["roehre", "Röhre"], ["stempel", "Vorlage"], ["fahrzeug", "Fahrzeug"], ["oeffnung", "Tür"]]
+const ALLES_FREI := true           # zum Testen: alle Aufsätze der Pistole von Anfang an. false: der Reihe nach wie in der Geschichte
 const ZUTAT := [["sand", "Sand"], ["lehm", "Lehm"], ["stein", "Stein"], ["pilz", "Leuchtpilz"], ["saft", "Blubberbeere"], ["glut", "Glutstein"], ["honig", "Honig"], ["watte", "Watte"]]
 const REZEPT := {"sand+stein": Welt.BETON, "glut+sand": Welt.GLAS, "lehm+saft": Welt.GUMMI, "pilz+stein": Welt.LEUCHT, "glut+lehm": Welt.KERAMIK, "saft+sand": Welt.SEIFE, "lehm+pilz": Welt.MOOS, "honig+lehm": Welt.HONIG, "glut+honig": Welt.TURBO, "saft+watte": Welt.WOLKE, "pilz+watte": Welt.REGEN, "glut+saft": -1}
 const KANN := {Welt.BETON: "Fest und glatt. Der Klassiker.", Welt.GLAS: "Durchsichtig. Gut für Fenster.", Welt.GUMMI: "Spring drauf. Je tiefer der Fall, desto höher!", Welt.LEUCHT: "Leuchtet im Dunkeln.", Welt.KERAMIK: "Glänzt wie frisch glasiert.", Welt.SEIFE: "Rutschig! Bau eine Rutsche.", Welt.MOOS: "Weich, grün und gemütlich.", Welt.HONIG: "Klebt! Damit kletterst du Wände hoch.", Welt.TURBO: "Macht Füße und Räder schnell.", Welt.WOLKE: "Macht dich federleicht.", Welt.REGEN: "Alle Farben auf einmal."}
@@ -9,6 +9,7 @@ const JE := 800                   # Menge je Mischung
 const ROH := 80                   # Rohstoff je Mischung
 static var frisch := false
 static var test_link := ""
+static var werk := false           # Werkstatt: frische Insel, Stoff ohne Ende, nichts wird gespeichert
 var w := Welt.new()
 var sp := Spieler.new()
 var de := Deko.new()
@@ -26,7 +27,7 @@ var t := 0.0
 var lager := {}                   # Material -> Menge
 var taschen := {"pilz": 0, "saft": 0, "glut": 0, "honig": 0, "watte": 0}
 var mat := Welt.LEHM
-var form := 0
+var form := 0                     # Aufsatz der Pistole, die Funktion darin steht in fo.wahl
 var formen_frei := 1
 var entdeckt := {}
 var wahl: Array[String] = []
@@ -50,7 +51,7 @@ var _pr := 0.0
 var gegraben := 0.0
 var moebel_i := 0
 var vorlagen: Array = []          # kopierte Bauten
-var vorlage_i := 0                # 0 = neu kopieren
+var vorlage_i := 1                # welche davon eingefügt wird
 var eigene: Array[Fahrzeug] = []  # selbst gebaute Flitzer, höchstens drei
 var rennen := Rennen.new()
 var wetter := Wetter.new()
@@ -122,12 +123,12 @@ static func umzug(von := OS.get_user_data_dir().get_base_dir() + "/Rohbau Insel/
 		for n in ["insel.dat", "insel.cfg", "insel2.dat", "insel2.cfg"]: if FileAccess.file_exists(von + n): DirAccess.copy_absolute(von + n, "user://" + n)
 	var f := FileAccess.open("user://umzug", FileAccess.WRITE); if f: f.store_string("fertig")
 func _ready() -> void:
-	umzug(); _browser(); add_child(w); add_child(sp); var probe := "--test" in OS.get_cmdline_user_args() and not "--sichern" in OS.get_cmdline_user_args(); var alt: bool = not frisch and not probe and (FileAccess.file_exists("user://insel2.dat") or FileAccess.file_exists("user://insel.dat"))
+	umzug(); _browser(); add_child(w); add_child(sp); var probe := "--test" in OS.get_cmdline_user_args() and not "--sichern" in OS.get_cmdline_user_args(); var alt: bool = not frisch and not probe and not werk and (FileAccess.file_exists("user://insel2.dat") or FileAccess.file_exists("user://insel.dat"))
 	w.laden("res://assets/welt/insel.bin"); for z in Welt.N: _tiefe(z)
 	w.tief.clear(); add_child(de); de.bau(w); au.g = self; add_child(rennen); rennen.bau(self); add_child(wetter); wetter.bau(self); add_child(wild); wild.bau(self)
 	au.rita = mensch("Rita", "ff8a5c", "helm", 1.0, Vector2(4.6, 4.0)); au.ole = mensch("Ole", "5f8fd0", "suedwester", 1.1, Vector2(20, -15.6)); au.asch = mensch("Frau Asch", "d85a6a", "brille", 1.05, Vector2(-27.5, -15.0)); au.bruno = mensch("Bruno", "ffc53d", "imker", 1.2, Vector2(22.5, 20.5)); au.nuri = mensch("Nuri", "c9b8f5", "zopf", .8, Vector2(35, -32)); au.rita.redet = 99
 	sp.bau(w, de.mat); sp.position = Vector3(7.0, w.boden(7.0, 11.8) + .1, 11.8); sp.dreh = .28
-	if info.get("insel", "") != "" and not frisch: if _besuche(): alt = false      # kaputter Link: die eigene Insel laden
+	if info.get("insel", "") != "" and not frisch and not werk: if _besuche(): alt = false      # kaputter Link: die eigene Insel laden
 	if alt: _lade()
 	var e := Environment.new(); e.background_mode = Environment.BG_COLOR; e.background_color = Color("fac8b8"); e.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED; var we := WorldEnvironment.new(); we.environment = e; add_child(we)
 	var k := SphereMesh.new(); k.radius = 240; k.height = 480; k.radial_segments = 24; k.rings = 16; himmel.mesh = k; himmel.material_override = _sm("himmel"); himmel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; himmel.sorting_offset = -200; add_child(himmel)
@@ -141,7 +142,8 @@ func _ready() -> void:
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; var sm := SphereMesh.new(); sm.radius = .06; sm.height = .12; sm.radial_segments = 7; sm.rings = 4; mm.mesh = sm; mm.instance_count = 170; mm.visible_instance_count = 0; _tm.multimesh = mm
 	var pm := StandardMaterial3D.new(); pm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; pm.vertex_color_use_as_albedo = true; pm.vertex_color_is_srgb = true; _tm.material_override = pm; _tm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _tm.custom_aabb = AABB(Vector3.ONE * -1e5, Vector3.ONE * 2e5); add_child(_tm)
 	add_child(tcam); tcam.fov = 50; tcam.far = 520; tcam.make_current(); var cl := CanvasLayer.new(); add_child(cl); hud.g = self; cl.add_child(hud); get_window().size_changed.connect(_fit); _fit(); hud.alt = alt
-	if frisch: los()
+	if werk: _werkstatt()
+	if frisch or werk: los()
 func _sm(n: String) -> ShaderMaterial: var m := ShaderMaterial.new(); m.shader = load("res://shaders/%s.gdshader" % n); return m
 func _tiefe(z: int) -> void:
 	for x in Welt.N:
@@ -191,12 +193,12 @@ func _besuche() -> bool:
 
 # ---------- Speichern ----------
 func _sichere() -> void:
-	if ("--test" in OS.get_cmdline_user_args() and not "--sichern" in OS.get_cmdline_user_args()) or jobs.size() or besuch != "": return
+	if ("--test" in OS.get_cmdline_user_args() and not "--sichern" in OS.get_cmdline_user_args()) or jobs.size() or besuch != "" or werk or fo.last: return
 	w.stand_sichern("user://insel2.dat", "user://welt.dat"); var c := ConfigFile.new(); var L := []; var D := []; var W := []
 	for x in leute: if x.wild == null: L.append([x.name_, x.position, x.hat_haus])
 	for m: Dictionary in de.moebel: D.append([m.art, m.m, m.p, m.d])
 	for e: Dictionary in de.dinge: if e.art == "baum" and e.weg > 0: W.append(e.p)
-	for a: Array in [["lager", lager], ["taschen", taschen], ["mat", mat], ["form", form], ["frei", formen_frei], ["entdeckt", entdeckt], ["auftrag", auftrag], ["pos", sp.position], ["dreh", sp.dreh], ["leute", L], ["licht", licht_p], ["nacht", nacht_soll], ["gebaut", gebaut], ["moebel", D], ["erfolge", au.stand], ["ord", 1], ["wege", au.wege], ["blasen", de.geplatzt], ["vorlagen", vorlagen.map(_pack)], ["besucht", au.besucht], ["eigene", eigene.map(func(f: Fahrzeug) -> Array: return [_pack(f.bau), f.position, f.gier])], ["rennen", [rennen.best, rennen.siege]], ["wagen", au.stoffe], ["gegraben", gegraben], ["einst", einst], ["wild", wild.sichern()], ["nacht_", nacht_.sichern()], ["enden", fo.enden], ["wahl", fo.wahl], ["mischer", [de.mischer.position, de.mischer.gier]], ["kahn", [de.kahn.position, de.kahn.gier]], ["baeume", W]]: c.set_value("s", a[0], a[1])
+	for a: Array in [["lager", lager], ["taschen", taschen], ["mat", mat], ["form", form], ["frei", formen_frei], ["entdeckt", entdeckt], ["auftrag", auftrag], ["pos", sp.position], ["dreh", sp.dreh], ["leute", L], ["licht", licht_p], ["nacht", nacht_soll], ["gebaut", gebaut], ["moebel", D], ["erfolge", au.stand], ["ord", 1], ["wege", au.wege], ["blasen", de.geplatzt], ["vorlagen", vorlagen.map(_pack)], ["besucht", au.besucht], ["eigene", eigene.map(func(f: Fahrzeug) -> Array: return [_pack(f.bau), f.position, f.gier])], ["rennen", [rennen.best, rennen.siege]], ["wagen", au.stoffe], ["gegraben", gegraben], ["einst", einst], ["wild", wild.sichern()], ["nacht_", nacht_.sichern()], ["enden", fo.enden], ["wahl", fo.wahl], ["waffen", 1], ["mass", fo.mass], ["fein", fo.fein], ["mischer", [de.mischer.position, de.mischer.gier]], ["kahn", [de.kahn.position, de.kahn.gier]], ["baeume", W]]: c.set_value("s", a[0], a[1])
 	c.save("user://insel2.cfg")
 func _pack(v: Dictionary) -> Dictionary: var o := v.duplicate(); o.erase("netz"); o.s = v.s.compress(FileAccess.COMPRESSION_ZSTD); o.m = v.m.compress(FileAccess.COMPRESSION_ZSTD); o.l = v.s.size(); return o
 func _aus(v: Dictionary) -> Dictionary: v.s = v.s.decompress(v.l, FileAccess.COMPRESSION_ZSTD); v.m = v.m.decompress(v.l, FileAccess.COMPRESSION_ZSTD); return v
@@ -220,7 +222,9 @@ func _lade() -> void:
 	w.rechne(100000000); w.weite_laden("user://welt.dat"); nacht_.g = self; nacht_.w = w; nacht_.laden(c.get_value("s", "nacht_", {})); w.sofort(c.get_value("s", "pos", sp.position), true); lager = c.get_value("s", "lager", {}); taschen.merge(c.get_value("s", "taschen", {}), true); mat = c.get_value("s", "mat", mat); form = c.get_value("s", "form", 0); formen_frei = c.get_value("s", "frei", 1); entdeckt = c.get_value("s", "entdeckt", {}); auftrag = c.get_value("s", "auftrag", 0); sp.position = c.get_value("s", "pos", sp.position) + Vector3(0, .2, 0); sp.dreh = c.get_value("s", "dreh", 0.0); licht_p.assign(c.get_value("s", "licht", [])); nacht_soll = c.get_value("s", "nacht", 0.0); nacht = nacht_soll; gebaut = c.get_value("s", "gebaut", 0); gegraben = c.get_value("s", "gegraben", 0.0); au.stand = c.get_value("s", "erfolge", {}); au.besucht = c.get_value("s", "besucht", {}); einst.merge(c.get_value("s", "einst", {}), true)
 	if c.get_value("s", "ord", 0) == 0: auftrag = {9: 11, 10: 11, 12: 13}.get(auftrag, auftrag); if auftrag > 12: formen_frei = maxi(formen_frei, 6)      # Reihenfolge seit dem 25.12.2026 neu
 	wild.laden(c.get_value("s", "wild", {})); au.wege = c.get_value("s", "wege", {}); de.geplatzt = c.get_value("s", "blasen", 0)
-	fo.enden.assign(c.get_value("s", "enden", [])); fo.wahl = c.get_value("s", "wahl", {})
+	fo.enden.assign(c.get_value("s", "enden", []))
+	if c.get_value("s", "waffen", 0) == 1: fo.wahl = c.get_value("s", "wahl", {}); fo.mass = c.get_value("s", "mass", {}); fo.fein = c.get_value("s", "fein", false)
+	else: form = 0      # vor dem 27.12.2026 gab es zehn einzelne Formen statt der Aufsätze
 	for v: Dictionary in c.get_value("s", "vorlagen", []): vorlagen.append(_aus(v))
 	for e: Array in c.get_value("s", "eigene", []): flitzer_neu(_aus(e[0]), e[1], e[2])
 	var re: Array = c.get_value("s", "rennen", [{}, 0]); rennen.best = re[0]; rennen.siege = re[1]; au.stoffe = c.get_value("s", "wagen", {})
@@ -300,18 +304,20 @@ func _unten(a: Vector3, r: Vector3) -> Variant:
 func _pistole(dt: float) -> void:
 	var a := sp.auge(); var r := sp.blick(); ziel = w.strahl(a, r, 14.0); if ziel != null and nacht_.davor(a, r, a.distance_to(ziel)): ziel = null
 	_biss -= dt; var mu := sp.muendung.global_position
-	Sfx.loop("saug", saugen, -13); Sfx.loop("spruehen", spruehen and lager.get(mat, 0) > 0 and FORMEN[form][0] == "strang", -13)
+	sp.aufsatz(form if viele() else 0, spruehen, dt)
+	if saugen and (fo.fest or fo.last): saugen = false; fo.verwirf()
+	Sfx.loop("saug", saugen, -13); Sfx.loop("spruehen", spruehen and lager.get(mat, 0) > 0 and fo.art() == Former.MALEN, -13); Sfx.loop("kneten", spruehen and fo.art() == Former.PINSEL and fo.ok, -14)
 	(sp.kugel.material_override as ShaderMaterial).set_shader_parameter("farbe", Color(Welt.FARBE[mat])); sp.kugel.scale = sp.kugel.scale.lerp(Vector3.ONE * (.62 + .36 * minf(1, lager.get(mat, 0) / 400.0)), minf(1, dt * 6))
 	var wasch := (1 if spruehen else 0) + (2 if saugen else 0)
-	if wasch and wasch != _wisch: w.rueck_neu(lager)      # jede Aktion lässt sich zurücknehmen
+	if wasch and wasch != _wisch and fo.last.is_empty(): w.rueck_neu(lager)      # jede Aktion lässt sich zurücknehmen
 	_wisch = wasch; _sicht -= dt
 	nacht_.visier = null
 	if saugen: fo.aus(); _saug(dt, a, r, mu); return
-	if fo.start == null and nacht_.kanten.size():      # auf Kanten zielen heißt schießen, egal welche Form gewählt ist
+	if fo.start == null and fo.fest.is_empty() and nacht_.kanten.size():      # auf Kanten zielen heißt schießen, egal welche Form gewählt ist
 		if spruehen and nacht_.spruehe(dt, a, r, mu): fo.aus(); ring(Vector3.ZERO, 0, Color.WHITE, 0); return
 		nacht_.visier = nacht_.im_visier(a, r, 13.0); if nacht_.visier and not spruehen: fo.aus(); ring(Vector3.ZERO, 0, Color.WHITE, 0); return
 	if _sicht < 0: _sicht = .12; gegen = _greif(a, r)
-	if sp.faehrt and not spruehen and fo.start == null: fo.aus(); ring(Vector3.ZERO, 0, Color.WHITE, 0); return
+	if sp.faehrt and not spruehen and fo.start == null and fo.last.is_empty(): fo.aus(); ring(Vector3.ZERO, 0, Color.WHITE, 0); return
 	fo.schritt(dt, a, r)
 var _sicht := 0.0
 var gegen := {}                   # was man gerade einsaugen könnte
@@ -330,34 +336,39 @@ func _fuss(r: Vector3) -> Vector3: return Vector3(sp.position.x, maxf(sp.positio
 func _job(f: String, a: Vector3, b: Vector3, r: float, h: float) -> Dictionary:
 	var A := (a - Welt.O) / Welt.V; var B := (b - Welt.O) / Welt.V; var k := Welt.rahmen(f, A, B, r / Welt.V, h / Welt.V); return {"f": f, "a": A, "b": B, "r": r / Welt.V, "h": h / Welt.V, "m": mat, "y": floori(k.position.y), "y1": ceili(k.end.y), "p": (a + b) * .5}
 # ---------- Vorlagen: Gebautes kopieren und noch mal hinstellen ----------
-func _kopiere(mitte: Vector3, rad: float) -> void:
+func _kopiere(mitte: Vector3, rad: float, ding: Variant = null) -> void:
+	if ding: mitte = Welt.O + Vector3(ding.ort) * Welt.V; rad = minf(10.0, Vector2(ding.g, ding.h).length() * Welt.V * .5 + .6)
 	var wer: Variant = null
 	for x in leute: if x.hat_haus and x.position.distance_to(mitte) < rad: wer = Vector3(x.heim.x, x.position.y, x.heim.y); break
-	var v: Variant = w.kopiere(mitte, rad, wer)
+	var v: Variant = null
+	if wer != null and ding: mitte = wer + Vector3(0, 1.4, 0); rad = minf(rad, 4.6)      # vom Haus eines Bewohners nur das Haus, nicht alles, was daran hängt
+	if wer != null or not ding: v = w.kopiere(mitte, rad, wer)
+	if v == null and ding: v = ding.duplicate(); v.erase("zellen")
 	if v == null: hud.sage("Hier steht nichts Gebautes"); Sfx.play("nein", -6); return
 	vorlagen.append(v); if vorlagen.size() > 8: vorlagen.pop_front()
-	vorlage_i = vorlagen.size(); Sfx.play("auftrag", -4); hud.sage("Kopiert! Jetzt woanders hinstellen"); brumm(30)
+	vorlage_i = vorlagen.size(); fo.waehle("stempel"); Sfx.play("auftrag", -4); hud.sage("Kopiert! Jetzt woanders hinstellen"); brumm(30)
 	for i in 20: funke(mitte + Vector3(randf_range(-2, 2), randf_range(0, 3), randf_range(-2, 2)), Vector3(0, 2, 0), Welt.LEUCHT, .8)
 func _viertel() -> int: return posmod(roundi(sp.dreh / (PI / 2)), 4)
-func _stempel(p: Vector3) -> void:
-	var v: Dictionary = vorlagen[vorlage_i - 1]; var tausch := {}; var kosten := {}
+func _stempel(p: Vector3, viertel := _viertel()) -> void:
+	vorlage_i = clampi(vorlage_i, 1, vorlagen.size()); var v: Dictionary = vorlagen[vorlage_i - 1]; var tausch := {}; var kosten := {}
 	for m: int in v.n:
 		var zu := mat if m == v.haupt else m; var k := ceili(v.n[m] * .6)
 		if zu != mat and lager.get(zu, 0) - kosten.get(zu, 0) < k: zu = mat
 		tausch[m] = zu; kosten[zu] = kosten.get(zu, 0) + k
-	for m: int in kosten: if lager.get(m, 0) < kosten[m]: hud.sage("Dafür fehlen noch %d %s" % [kosten[m] - lager.get(m, 0), Welt.NAME[m]]); Sfx.play("nein", -6); return
-	var q := _mitte(p, 3.6); var n := w.stemple(v, q, _viertel(), tausch)
+	for m: int in kosten: if lager.get(m, 0) < kosten[m] and not werk: hud.sage("Dafür fehlen noch %d %s" % [kosten[m] - lager.get(m, 0), Welt.NAME[m]]); Sfx.play("nein", -6); return
+	var q := p; var n := w.stemple(v, q, viertel, tausch)
 	if n < 10: hud.sage("Hier ist kein Platz"); Sfx.play("nein", -6); return
-	for m: int in kosten: lager[m] -= kosten[m]
+	for m: int in kosten: if not werk: lager[m] -= kosten[m]
 	gebaut += n; de.maehe(q, v.g * Welt.V * .5); au.neuer_bau("stempel", mat, q, n); Sfx.play("kuppel", -2, 1.1); sp.ruck = .5; brumm(40)
 	for i in 30: var a := randf() * TAU; funke(q + Vector3(cos(a), .2, sin(a)) * v.g * Welt.V * .5, Vector3(cos(a), 2.5, sin(a)), mat, .8)
 # ---------- Fahrzeuge ----------
 func wagen() -> Array[Fahrzeug]: var L: Array[Fahrzeug] = [de.mischer, de.kahn]; L.append_array(eigene); return L
-func _raeder_dran(mitte: Vector3, rad: float) -> void:
+func _raeder_dran(mitte: Vector3, rad: float, ding: Variant = null) -> void:
+	if ding: mitte = Welt.O + Vector3(ding.ort) * Welt.V; rad = ding.g * Welt.V * .5
 	for x in leute: if x.hat_haus and Vector2(x.heim.x - mitte.x, x.heim.y - mitte.z).length() < rad + 1.5: hud.sage("Das ist das Haus von %s!" % x.name_); Sfx.play("nein", -6); return
-	var v: Variant = w.kopiere(mitte, rad, null, 6)
+	var v: Variant = ding.duplicate() if ding else w.kopiere(mitte, rad, null, 6)
 	if v == null: hud.sage("Sprüh erst einen Klecks, dann kommen Räder dran"); Sfx.play("nein", -6); return
-	w.rueck.clear(); w.entferne(v); w.rueck.clear(); var f := flitzer_neu(v, Welt.O + Vector3(v.ort) * Welt.V, wrapf(sp.dreh + PI, -PI, PI)); f.vy = 5; f.position.y += .4; f.luft = true; licht_p = licht_p.filter(func(q: Vector3) -> bool: return q.distance_to(mitte) > rad + 1.2)
+	v.erase("zellen"); v.erase("netz"); w.rueck.clear(); w.entferne(v); w.rueck.clear(); var f := flitzer_neu(v, Welt.O + Vector3(v.ort) * Welt.V, wrapf(sp.dreh + PI, -PI, PI)); f.vy = 5; f.position.y += .4; f.luft = true; licht_p = licht_p.filter(func(q: Vector3) -> bool: return q.distance_to(mitte) > rad + 1.2)
 	Sfx.play("sieg", -5, 1.2); Sfx.play("hupe", -6, 1.4); brumm(60); hud.sage("%s! %s" % [f.fahrname(), Fahrzeug.EIGEN.get(v.haupt, Fahrzeug.EIGEN[Welt.BETON])[2]]); au.wagen_da(v.haupt)
 	for i in 40: var a := randf() * TAU; funke(mitte + Vector3(cos(a), .3, sin(a)) * 1.5, Vector3(cos(a) * 3, randf_range(2, 6), sin(a) * 3), [v.haupt, Welt.LEUCHT][i % 2], 1.0)
 func flitzer_neu(v: Dictionary, p: Vector3, d: float) -> Fahrzeug:
@@ -373,19 +384,24 @@ func neu_entdeckt(m: int) -> void: entdeckt[m] = true; au.erfolg("stoffe", entde
 func brumm(ms: int) -> void: if hand() and einst.vibra: Input.vibrate_handheld(ms)
 # ---------- Möbel ----------
 func _md() -> float: return snappedf(sp.dreh, PI / 8)
-func _moebel_ab(p: Vector3) -> void:
-	if lager.get(mat, 0) < 20 or sp.auge().distance_to(p) > 7.5: return
-	lager[mat] -= 20; _stelle(Moebel.ARTEN[moebel_i][0], mat, p, _md()); Sfx.play("plopp", -2, .8); for i in 14: funke(p + Vector3(0, .5, 0), Vector3(randf_range(-2, 2), randf_range(1, 4), randf_range(-2, 2)), mat, .7)
+func _moebel_ab(p: Vector3, d := _md()) -> void:
+	if (lager.get(mat, 0) < 20 and not werk) or sp.auge().distance_to(p) > 9.5: return
+	if not werk: lager[mat] -= 20
+	_stelle(Moebel.ARTEN[moebel_i][0], mat, p, d); Sfx.play("plopp", -2, .8); for i in 14: funke(p + Vector3(0, .5, 0), Vector3(randf_range(-2, 2), randf_range(1, 4), randf_range(-2, 2)), mat, .7)
 func _stelle(art: String, m: int, p: Vector3, d: float) -> void:
 	if not _mmat.has(m): var q := de.mat.duplicate() as ShaderMaterial; q.set_shader_parameter("farbe", Color(Welt.FARBE[m])); _mmat[m] = q
 	var n := MeshInstance3D.new(); n.mesh = Moebel.bau(art); n.material_override = _mmat[m]; n.position = p; n.rotation.y = d; n.visibility_range_end = 45; add_child(n); de.moebel.append({"n": n, "art": art, "m": m, "p": p, "d": d}); if art == "lampe": licht_p.append(p + Vector3(0, 1.3, 0))
 var _mmat := {}
+## Die Pfeile neben der Beschriftung: nächstes Möbel, nächste Kopie, sonst die Größe
 func moebel_wechsel(d := 1) -> void:
-	if FORMEN[form][0] == "stempel": vorlage_i = wrapi(vorlage_i + d, 0, vorlagen.size() + 1); Sfx.play("klick"); return
-	if FORMEN[form][0] != "moebel": fo.wechsel(d); hud.sage(fo.name_()); Sfx.play("klick"); return
-	moebel_i = wrapi(moebel_i + d, 0, Moebel.ARTEN.size()); Sfx.play("klick")
+	Sfx.play("klick"); fo._key = ""
+	match fo.form():
+		"stempel": vorlage_i = wrapi(vorlage_i - 1 + d, 0, maxi(1, vorlagen.size())) + 1
+		"moebel": moebel_i = wrapi(moebel_i + d, 0, Moebel.ARTEN.size())
+		_: if fo.hauptmasz() != "": fo.stell(fo.hauptmasz(), d)
 func zurueck() -> void:
 	if jobs.size() or saugen or spruehen: return
+	if fo.fest or fo.last: fo.verwirf(); return
 	var r := w.rueck_nimm()
 	if r.is_empty(): hud.sage("Nichts zum Zurücknehmen"); return
 	lager = r.lager.duplicate() if misch_nr == r.get("misch", misch_nr) else lager; Sfx.play("plopp", -4, .7); hud.sage("Zurückgenommen"); licht_p = licht_p.filter(func(q: Vector3) -> bool: return w.abstand(q - Vector3(0, .8, 0)) < .6 or de.moebel.any(func(m: Dictionary) -> bool: return m.art == "lampe" and m.p.distance_to(q) < 1.6))
@@ -395,21 +411,34 @@ func _baue() -> void:
 	var t0 := Time.get_ticks_usec(); var us := 3000
 	while jobs.size():
 		var j: Dictionary = jobs[0]
+		if j.get("warte", 0.0) > 0: j.warte -= maxf(.004, get_process_delta_time()); break      # der Klecks fliegt noch
+		if j.get("weg", false):
+			var o := w.abtrag(j.f, j.a, j.b, j.r, j.h, j.y, j.y); nimm(o); for m: int in o: gegraben += o[m] * 2
+			if not j.has("maehen"): j.maehen = true; _raeume(j)
+			j.y += 1; if j.y > j.y1: jobs.pop_front()
+			if Time.get_ticks_usec() - t0 > us: break
+			continue
 		if j.f == "loch": fo._schnitt(j); jobs.pop_front(); break
 		if j.has("pflanzen"):      # Pflanzen in der Röhre weichen
 			for d: Dictionary in de.dinge: if d.weg <= 0 and Geometry3D.get_closest_point_to_segment(d.p, j.pflanzen[0], j.pflanzen[1]).distance_to(d.p) < 1.7: d.weg = 200.0; d.k = 0.0; de.setze(d)
 			for i in 9: de.maehe((j.pflanzen[0] as Vector3).lerp(j.pflanzen[1], i / 8.0), 1.6)
 			j.erase("pflanzen")
-		var n := w.auftrag(j.f, j.a, j.b, j.r, j.h, j.m, j.y, j.y); gebaut += n; lager[j.m] = maxi(0, lager.get(j.m, 0) - ceili(n * .6))
+		var n := w.auftrag(j.f, j.a, j.b, j.r, j.h, j.m, j.y, j.y); gebaut += n; if not werk: lager[j.m] = maxi(0, lager.get(j.m, 0) - ceili(n * .6))
 		if j.f == "kuppel" and n > 0: for i in 3: var a := randf() * TAU; var q := sqrt(maxf(0, j.h * j.h - pow(j.y - j.a.y, 2))) * Welt.V; funke(Welt.O + j.a * Welt.V + Vector3(cos(a) * q, (j.y - j.a.y) * Welt.V, sin(a) * q), Vector3(cos(a), 1.5, sin(a)), j.m, .5)
 		if n > 0 and Welt.kann(j.m, Welt.LEUCHT) and not licht_p.any(func(q: Vector3) -> bool: return q.distance_to(j.p) < 2.5): licht_p.append(j.p + Vector3(0, .8, 0))
-		if j.y == int(j.a.y): de.maehe(j.p, j.h * Welt.V if j.f in ["kuppel", "platte"] else 2.8 if j.f == "turm" else 1.4 if j.f == "roehre" else 1.0)
+		if j.y == int(j.a.y): de.maehe(j.p, j.h * Welt.V if j.f in ["kuppel", "platte"] else (j.b.x - j.a.x) * Welt.V if j.f in ["haus", "zelt", "kegel"] else 2.8 if j.f in ["turm", "wendel"] else 1.4 if j.f == "roehre" else 1.0)
 		j.y += 1; if lager[j.m] <= 0 and n > 0 and j.f == "strang": j.y = 999; hud.sage(str(Welt.NAME[j.m]) + " ist leer")
 		j.n = j.get("n", 0) + n
 		if j.y > j.y1: jobs.pop_front(); if j.n > 0: au.neuer_bau(j.f, j.m, j.p, j.n)
-		if j.y <= j.y1 and j.f in ["kuppel", "turm", "ring", "wand"]: break      # eine Schicht je Bild: man sieht sie wachsen
+		if j.y <= j.y1 and j.f in SCHICHT: break      # eine Schicht je Bild: man sieht sie wachsen
 		if Time.get_ticks_usec() - t0 > us: break
 
+const SCHICHT := ["kuppel", "turm", "ring", "wand", "bogenwand", "zinnen", "tor", "haus", "zelt", "kegel", "schale", "hut", "wendel", "treppe"]
+## Was in einem Schnitt steht, muss weg: Pflanzen, Gras, Lampenlicht
+func _raeume(j: Dictionary) -> void:
+	for d: Dictionary in de.dinge: if d.weg <= 0 and d.p.distance_to(j.p) < 12 and Welt.form(j.f, (d.p - Welt.O) / Welt.V, j.a, j.b, j.r, j.h) < 1.0: d.weg = 200.0; d.k = 0.0; de.setze(d)
+	var a := Welt.O + (j.a as Vector3) * Welt.V; var b := Welt.O + (j.b as Vector3) * Welt.V; for i in 7: de.maehe(a.lerp(b, i / 6.0), maxf(j.r, j.h if j.f != "zylinder" else 0.0) * Welt.V)
+	licht_p = licht_p.filter(func(q: Vector3) -> bool: return Welt.form(j.f, (q - Vector3(0, .8, 0) - Welt.O) / Welt.V, j.a, j.b, j.r, j.h) > 0)
 ## Was liegt im Fadenkreuz? Pflanzen, Tiere, Möbel, Wagen
 func _greif(a: Vector3, r: Vector3) -> Dictionary:
 	var best := {}; var bd := 99.0
@@ -471,7 +500,7 @@ func nimm(o: Dictionary) -> void:
 func tank() -> int: return nacht_.tank()
 ## Füllt einen Stoff nach, höchstens bis der Tank voll ist
 func lade(m: int, n: int) -> void:
-	var da: int = lager.get(m, 0); if n <= 0: lager[m] = da; return
+	var da: int = lager.get(m, 0); if n <= 0 or werk: lager[m] = da; return
 	if da >= tank(): if t > _voll_t: _voll_t = t + 4; hud.sage("Tank voll. Füttere den Urklecks, dann wird er größer"); return
 	lager[m] = mini(maxi(da, tank()), da + n)
 var _voll_t := 0.0
@@ -520,7 +549,7 @@ func fahne(q: Vector2i) -> Variant:
 var _reiseziel: Variant = null
 func reise_zu(q: Vector2i) -> void:
 	var z: Variant = Vector3(7, 0, 11.8) if q == Vector2i.ZERO else fahne(q); if z == null: return
-	buch_zu(); hud.vorhang = 2.0; _reiseziel = z; Sfx.play("tut", -6)
+	_ablegen(); buch_zu(); hud.vorhang = 2.0; _reiseziel = z; Sfx.play("tut", -6)
 func _reise_an() -> void:
 	var z: Vector3 = _reiseziel; _reiseziel = null; if sp.faehrt: sp.faehrt = null
 	while jobs.size(): _baue()
@@ -568,7 +597,7 @@ func stelle_ein(n: String) -> void:
 		"links", "gross", "vibra", "friedlich": einst[n] = not einst[n]; brumm(30)
 		"musik": einst.musik = not einst.musik; Sfx.song("insel" if einst.musik else "")
 	sich = maxf(sich, 17)
-func werte() -> String: return JSON.stringify({"bild": _lupe * 1000, "netz": w.ms, "stufe": stufe, "auftrag": auftrag, "stand": stand, "rufe": Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), "cpu": Performance.get_monitor(Performance.TIME_PROCESS) * 1000})
+func werte() -> String: return JSON.stringify({"bild": _lupe * 1000, "netz": w.ms, "stufe": stufe, "auftrag": auftrag, "stand": stand, "hand": fo.form(), "masse": fo.mass, "fest": fo.fest.size(), "werk": werk, "gebaut": gebaut, "rufe": Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), "cpu": Performance.get_monitor(Performance.TIME_PROCESS) * 1000})
 func _licht(dt: float) -> void:
 	if morgen > 0:
 		morgen -= dt
@@ -595,12 +624,34 @@ func _lampen() -> void:
 
 # ---------- Eingabe ----------
 func _notification(n: int) -> void: if n == NOTIFICATION_APPLICATION_FOCUS_OUT: spruehen = false; saugen = false; _finger.clear(); stick = Vector2.ZERO
-## Öffnungen gibt es, sobald die erste Kuppel eine Tür braucht, alles andere der Reihe nach
-func form_da(i: int) -> bool: return i < mini(formen_frei, 9) or i == 9 and formen_frei > 1 and (auftrag == 4 or au.vorbei(4))
+## Aufsätze der Pistole. Noch mal dieselbe Taste nimmt die nächste Funktion
+func form_da(i: int) -> bool: return ALLES_FREI or werk or i < formen_frei
+func viele() -> bool: return form_da(1)
 func form_wahl(i: int) -> void:
 	if not form_da(i): return
-	if form == i and (FORMEN[i][0] in ["moebel", "stempel"] or fo.arten(FORMEN[i][0]).size() > 1): moebel_wechsel(); return
-	form = i; fo.aus(); Sfx.play("klick"); hud.sage(fo.name_() if FORMEN[i][0] != "moebel" else "Möbel")
+	if form == i: funk_wahl(1, true); return
+	_ablegen(); fo.aus(); form = i; fo.dreh = 0.0; _gewaehlt()
+func funk_wahl(d: int, weiter := false) -> void:
+	if fo.arten().size() < 2 or not weiter and d == fo.wahl.get(form, 0): _gewaehlt(); return
+	_ablegen(); if weiter: fo.wechsel(d)
+	else: fo.aus(); fo.wahl[form] = d; fo.dreh = 0.0
+	_gewaehlt()
+func _ablegen() -> void: if fo.last: fo.verwirf()
+func _gewaehlt() -> void: Sfx.play("klick"); hud.funk_t = 0.0; hud.sage("%s: %s" % [fo.name_(), fo.info_()])
+## Nimmt ein bestimmtes Werkzeug in die Hand
+func werkzeug(id: String) -> void: _ablegen(); fo.waehle(id); hud.funk_t = 0.0
+func fein() -> void:
+	fo.fein = not fo.fein; if fo.fest: fo.verwirf()
+	Sfx.play("klick"); hud.sage("Feinbau an: nach dem Loslassen noch einstellen" if fo.fein else "Feinbau aus: Loslassen baut sofort")
+## Werkstatt: alles ausprobieren, ohne Geschichte und ohne Nächte
+func _werkstatt() -> void:
+	var c := ConfigFile.new(); if c.load("user://insel2.cfg") == OK: einst.merge(c.get_value("s", "einst", {}), true)
+	auftrag = Auftraege.FREI; formen_frei = 10; for m in [Welt.SAND, Welt.LEHM, Welt.STEIN] + REZEPT.values().filter(func(e: int) -> bool: return e > 0): lager[m] = 9999
+	mat = Welt.BETON; de.antenne.visible = false; bogen_fest = true; de.lava_kalt = 1.0; nacht_.stufe = 4; nacht_.kennt = true; nacht_.richte()
+func kanten_rufen() -> void:
+	buch_zu(); Sfx.play("horn", -6)
+	for i in 3: var d := Former._vek(sp.dreh + PI + (i - 1) * .5) * 9; var p := sp.position + d; p.y = w.boden(p.x, p.z, sp.position.y + 8); nacht_.setze(i % 2, p + Vector3(0, 5, 0)).tut = Kante.FLIEGT
+func werkstatt(an: bool) -> void: werk = an; frisch = false; get_tree().reload_current_scene()
 func buch_auf() -> void: stand = "buch"; spruehen = false; saugen = false; stick = Vector2.ZERO; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; Sfx.play("tuer")
 func buch_zu() -> void:
 	stand = "spiel"; Sfx.play("klick")
@@ -626,16 +677,21 @@ func _unhandled_input(e: InputEvent) -> void:
 			match e.button_index:
 				MOUSE_BUTTON_LEFT: spruehen = e.pressed
 				MOUSE_BUTTON_RIGHT: saugen = e.pressed
-				MOUSE_BUTTON_WHEEL_UP: if e.pressed: mat_wahl(-1)
-				MOUSE_BUTTON_WHEEL_DOWN: if e.pressed: mat_wahl(1)
+				MOUSE_BUTTON_WHEEL_UP: if e.pressed: _rad(1, e.shift_pressed)
+				MOUSE_BUTTON_WHEEL_DOWN: if e.pressed: _rad(-1, e.shift_pressed)
+				MOUSE_BUTTON_WHEEL_RIGHT: if e.pressed: _rad(1, true)      # Umschalt und Rad kommt im Browser als waagerechtes Rad an
+				MOUSE_BUTTON_WHEEL_LEFT: if e.pressed: _rad(-1, true)
 		elif e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 			if not hud.tippe(e.position) and stand == "spiel": Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	elif e is InputEventKey and e.pressed and stand == "spiel" and _feintaste(e): return
 	elif e is InputEventKey and e.pressed and not e.echo:
 		match e.physical_keycode:
 			KEY_SPACE: hopp()
 			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9: if stand == "spiel": form_wahl(e.physical_keycode - KEY_1)
 			KEY_0: if stand == "spiel": form_wahl(9)
-			KEY_Q: if stand == "spiel": moebel_wechsel()
+			KEY_Q: if stand == "spiel": funk_wahl(-1 if e.shift_pressed else 1, true)
+			KEY_C: if stand == "spiel": fein()
+			KEY_X: if stand == "spiel": moebel_wechsel(-1 if e.shift_pressed else 1)
 			KEY_E:
 				if stand == "misch": mische_zu()
 				elif _nah: mische_auf()
@@ -644,8 +700,24 @@ func _unhandled_input(e: InputEvent) -> void:
 				elif stand == "buch": buch_zu()
 				elif stand == "spiel": buch_auf()
 			KEY_F: if stand == "spiel": steig()
-			KEY_Z, KEY_R, KEY_Y: if stand == "spiel": zurueck()
+			KEY_Z, KEY_Y: if stand == "spiel": zurueck()
 			KEY_M: Sfx.toggle()
+## Mausrad: sonst der Stoff, beim Drücken und im Feinbau die Maße, mit Umschalt immer die Größe
+func _rad(d: int, um: bool) -> void:
+	var L := fo.regler().filter(func(k: String) -> bool: return k in ["l", "r", "h", "w"]); if L.is_empty(): if fo.fest: fo.stell("d", d); return
+	if L.is_empty() or not (fo.fest or fo.start != null or um): mat_wahl(-d); return
+	if fo.fest: fo.stell(L[1] if um and L.size() > 1 else L[0], d)
+	elif fo.start != null: fo.stell("h" if "h" in L and not fo.form() in Former.HOCHZIEH else "r" if "r" in L else L[-1], d)
+	else: fo.stell("r" if "r" in L else L[-1], d)
+## Pfeile schieben, mit Umschalt heben und drehen. R dreht immer
+func _feintaste(e: InputEventKey) -> bool:
+	if e.physical_keycode == KEY_R: fo.stell("d", -1 if e.shift_pressed else 1); return true
+	if fo.fest.is_empty(): return false
+	var L := fo.regler(); var k: Array = {KEY_LEFT: ["d" if e.shift_pressed or not "x" in L else "x", -1], KEY_RIGHT: ["d" if e.shift_pressed or not "x" in L else "x", 1], KEY_UP: ["v" if e.shift_pressed or not "z" in L else "z", 1], KEY_DOWN: ["v" if e.shift_pressed or not "z" in L else "z", -1], KEY_PAGEUP: ["v", 1], KEY_PAGEDOWN: ["v", -1], KEY_X: ["w", -1 if e.shift_pressed else 1], KEY_ENTER: ["ja", 0]}.get(e.physical_keycode, [])
+	if k.is_empty(): return false
+	if k[0] == "ja": spruehen = true
+	elif k[0] in L: fo.stell(k[0], k[1])
+	return true
 func _touch(e: InputEventScreenTouch) -> void:
 	if e.pressed:
 		if stand != "spiel": hud.tippe(e.position); return

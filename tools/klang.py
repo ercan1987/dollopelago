@@ -94,3 +94,7 @@ for k in range(8):
         if k > 0: put(a, kal(m(n)) * .3, z + s * b)
     if k >= 4: [put(a, kal(m(g + 24 + q)) * .13, z + (i + .5) * .5 * b) for i, q in enumerate((0, 3, 7, 3, 0, 3, 8, 7))]
 a[:len(a) - L] += a[L:]; save("nacht", a[:L], True, .6)
+
+# Werkzeugwaffe: Schuss aus der Kanone und das Kneten als Schleife
+t = T(.42); save("schuss", sine(150 + 520 * np.exp(-t * 26), t) * env(t, .002, .07) + .6 * bp(N(t), 300, 2400) * env(t, .002, .045) + .35 * sine(420 + 700 * t, t) * env(t, .02, .1), gain=.75)
+t = T(1.6); save("kneten", loop(bp(N(t), 120, 900) * (.55 + .45 * np.sin(2 * np.pi * 5 * t)) ** 2 + .35 * sine(120 + 36 * np.sin(2 * np.pi * 5 * t), t) * (.5 + .5 * np.sin(2 * np.pi * 5 * t + 1))), True, .5)

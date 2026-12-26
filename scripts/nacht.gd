@@ -63,7 +63,7 @@ func tank() -> int: return TANK[stufe] if g.besuch == "" else 9999
 func nah(p: Vector3, weit: float) -> bool: return visible and Vector2(p.x - ort.x, p.z - ort.z).length() < weit
 ## Steht der Urklecks zwischen Auge und Ziel?
 func davor(a: Vector3, r: Vector3, weit: float) -> bool: var c := ort + Vector3(0, radius() * .8, 0); var l := (c - a).dot(r); return visible and l > 0 and l < weit and (a + r * l).distance_to(c) < radius() * .92
-func friedlich() -> bool: return g.einst.get("friedlich", false)
+func friedlich() -> bool: return g.einst.get("friedlich", false) or Spiel.werk
 func braucht() -> int: return BRAUCHT[stufe] if stufe < 4 else 0
 
 # ---------- Aussehen ----------

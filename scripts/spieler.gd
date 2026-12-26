@@ -33,7 +33,7 @@ var zeit := 0.0
 var links := 1.0                  # -1: Pistole in der linken Hand
 const R := .36
 func bau(welt: Welt, mat: Material) -> void:
-	w = welt; add_child(cam); cam.fov = 72; cam.near = .06; cam.far = 400; cam.position.y = 1.5
+	w = welt; _mat = mat; add_child(cam); cam.fov = 72; cam.near = .06; cam.far = 400; cam.position.y = 1.5
 	var k := Bau.new(); var g := Color("ffb52e"); var t := Color("2b2640"); var c := Color("ff7a5c")
 	k.lathe(Vector3(0, 0, .15), [[0, 0], [.07, 0], [.085, .05], [.075, .3], [.06, .42], [.1, .5], [.115, .54], [.085, .55], [.07, .5], [.05, .44], [0, .42]], c, 28, Basis(Vector3.RIGHT, -PI / 2)); k.lathe(Vector3(0, 0, -.12), [[.085, -.01], [.102, .01], [.105, .03], [.102, .05], [.085, .07]], g, 28, Basis(Vector3.RIGHT, -PI / 2))
 	k.ball(Vector3(0, -.13, .12), Vector3(.045, .12, .055), t, 9, Basis(Vector3.RIGHT, .35)); k.lathe(Vector3(0, .07, .0), [[.05, -.02], [.075, 0], [.08, .025], [.065, .045], [.05, .03]], t, 20)
@@ -41,6 +41,33 @@ func bau(welt: Welt, mat: Material) -> void:
 	var o := MeshInstance3D.new(); o.mesh = k.mesh(); o.material_override = mat; geraet.add_child(o); k = Bau.new(); k.ball(Vector3.ZERO, Vector3.ONE * .1, Color(1, 1, 1, .7), 20); kugel.mesh = k.mesh(); kugel.position = Vector3(0, .17, 0); kugel.material_override = mat.duplicate(); geraet.add_child(kugel)
 	muendung.position = Vector3(0, 0, -.42); geraet.add_child(muendung); geraet.position = Vector3(.34, -.3, -.6); cam.add_child(geraet)
 	for m: MeshInstance3D in [o, kugel]: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+## Jeder Aufsatz sieht vorn an der Pistole anders aus
+const VORN := [.45, .56, .56, .74, .82, .74, .6, .58, .72, .56]
+var _auf := MeshInstance3D.new()
+var _auf_i := -1
+var _mat: Material
+var _auf_k := 1.0
+var _auf_d := 0.0
+func aufsatz(i: int, an: bool, dt: float) -> void:
+	if i != _auf_i:
+		if _auf_i < 0: geraet.add_child(_auf); _auf.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _auf.position.z = -.38; _auf.material_override = _mat
+		_auf_i = i; _auf.mesh = _kopfnetz(i); _auf_k = 0.0; _auf_d = 0.0; muendung.position.z = -VORN[i]
+	_auf_k = move_toward(_auf_k, 1.0, dt * 5); _auf_d += dt * (14.0 if an else .6) if i in [5, 6] else 0.0
+	var k := 1 + sin(_auf_k * PI) * .25; _auf.scale = Vector3.ONE * lerpf(.3, 1.35 if cam.fov < 80 else 1.0, _auf_k) * k * (1 + (sin(zeit * 30) * .05 if an else 0.0)); _auf.rotation = Vector3(0, 0, _auf_d) if i == 5 else Vector3(-_auf_d, 0, 0) if i == 6 else Vector3.ZERO
+static func _kopfnetz(i: int) -> ArrayMesh:
+	var k := Bau.new(); var g := Color("ffb52e"); var t := Color("2b2640"); var c := Color("ff7a5c"); var b := Color("2fa9a0"); var h := Color("fff6ec"); var v := Basis(Vector3.RIGHT, -PI / 2)
+	match i:
+		0: k.lathe(Vector3.ZERO, [[.07, 0], [.095, .02], [.1, .04], [.09, .06], [.06, .06]], g, 20, v)
+		1: k.lathe(Vector3.ZERO, [[.05, -.02], [.085, .02], [.145, .1], [.16, .16], [.145, .17], [.11, .11], [0, .04]], g, 26, v)      # Schüssel
+		2: k.box(Vector3(0, 0, -.05), Vector3(.2, .1, .12), t, .045, 3); k.box(Vector3(0, 0, -.12), Vector3(.42, .085, .1), g, .04, 3)      # breites Maul
+		3: k.ball(Vector3(0, 0, -.02), Vector3(.09, .07, .07), t, 12); for s: float in [-1.0, 1.0]: k.box(Vector3(s * .1, 0, -.12), Vector3(.06, .06, .28), g, .028, 3); k.ball(Vector3(s * .1, 0, -.26), Vector3.ONE * .045, c, 10)
+		4: k.lathe(Vector3.ZERO, [[.05, 0], [.075, .02], [.06, .05], [.06, .12], [.08, .14], [.06, .17], [.06, .24], [.09, .27], [.09, .32], [.05, .33], [0, .28]], g, 22, v)      # langes Rohr
+		5: k.lathe(Vector3.ZERO, [[.1, 0], [.13, .02], [.1, .05]], t, 22, v); for j in 5: var r := .1 - j * .019; k.box(Vector3(cos(j * 1.3) * .02, sin(j * 1.3) * .02, -.06 - j * .045), Vector3(r * 2, r * 2, .055), g if j % 2 == 0 else h, minf(r * .7, .027), 3, Basis(Vector3.BACK, j * .5))      # Bohrer
+		6: k.lathe(Vector3(0, 0, 0), [[0, -.02], [.15, -.02], [.165, 0], [.15, .02], [0, .02]], h, 26, Basis(Vector3.BACK, PI / 2)); for j in 8: var a := TAU * j / 8; k.ball(Vector3(0, sin(a), cos(a)) * .16, Vector3(.022, .034, .034), c, 8)
+		7: k.ball(Vector3(0, 0, -.08), Vector3(.12, .12, .1), b, 16); k.lathe(Vector3.ZERO, [[.06, -.02], [.1, 0], [.1, .03], [.06, .04]], t, 20, v)      # weicher Ballen
+		8: k.ball(Vector3(0, 0, -.01), Vector3(.08, .08, .05), t, 12); for j in 3: var a := TAU * j / 3 + PI / 2; var d := Vector3(cos(a), sin(a), 0); k.box(d * .1 + Vector3(0, 0, -.08), Vector3(.045, .045, .15), g, .02, 2, Basis(d.cross(Vector3.BACK).normalized(), .45)); k.box(d * .1 + Vector3(0, 0, -.2), Vector3(.04, .04, .13), c, .018, 2, Basis(d.cross(Vector3.BACK).normalized(), -.5))
+		9: k.box(Vector3(0, 0, -.07), Vector3(.17, .17, .15), b, .05, 3); k.box(Vector3(0, 0, -.07), Vector3(.185, .045, .16), h, .02, 2); k.box(Vector3(0, 0, -.07), Vector3(.045, .185, .16), h, .02, 2)      # Paket
+	return k.mesh()
 func blick() -> Vector3: return -cam.global_basis.z
 func auge() -> Vector3: return cam.global_position
 func schaue(d: Vector2) -> void: dreh = wrapf(dreh - d.x, -PI, PI); neig = clampf(neig - d.y, -1.5, 1.45)

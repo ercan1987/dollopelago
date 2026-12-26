@@ -6,9 +6,10 @@ uniform float stark = 1.0;           // 0.6 nur gezeigt, 1 beim Drücken
 uniform vec3 dehn = vec3(0.0);       // schiebt die Hälften des Netzes auseinander, die runden Kanten bleiben rund
 uniform float ring = 0.0;            // Radius der Ringmauer
 uniform float bogen = 0.0;           // Höhe des Brückenbogens
+uniform float dick = 0.0;            // legt sich als Hülle um etwas, das schon da steht
 varying vec3 wp;
 void vertex() {
-	VERTEX += sign(VERTEX) * dehn; VERTEX.y += bogen * 4.0 * (0.25 - VERTEX.z * VERTEX.z);
+	VERTEX += sign(VERTEX) * dehn + NORMAL * dick; VERTEX.y += bogen * 4.0 * (0.25 - VERTEX.z * VERTEX.z);
 	if (ring > 0.0) VERTEX.xz += UV * ring;
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }

@@ -25,7 +25,7 @@ func _ready() -> void:
 	var werte := {}; var ort := Vector3(-9.5, 0, 8.5); ort.y = g.w.boden(ort.x, ort.z); g.de.mischer.position = Vector3(-14, 7, 2)
 	for m: int in [Welt.BETON, Welt.GUMMI, Welt.SEIFE, Welt.TURBO, Welt.WOLKE, Welt.KERAMIK, Welt.HONIG, Welt.REGEN, Welt.GLAS, Welt.LEUCHT, Welt.MOOS]:
 		if kurz and not m in [Welt.GUMMI, Welt.KERAMIK, Welt.REGEN]: continue
-		await klumpen(ort, m); g.sp.position = ort + Vector3(3.4, .4, 2.6); g.sp.v = Vector3.ZERO; g.form = 8; schau(ort + Vector3(0, .5, 0)); await warte(.2); var vorher := g.menge(ort, 3.0, m)
+		await klumpen(ort, m); g.sp.position = ort + Vector3(3.4, .4, 2.6); g.sp.v = Vector3.ZERO; g.werkzeug("fahrzeug"); schau(ort + Vector3(0, .5, 0)); await warte(.2); var vorher := g.menge(ort, 3.0, m)
 		g.spruehen = true; await warte(.7); if m == Welt.GUMMI: await bild("flitz0")
 		g.spruehen = false; await warte(.1); if m == Welt.GUMMI: await warte(.5); g.sp.position = g.eigene[-1].position + Vector3(2.6, .4, 2.6) if g.eigene else g.sp.position; g.sp.v = Vector3.ZERO; if g.eigene: schau(g.eigene[-1].position + Vector3(0, .8, 0)); await warte(.1); await bild("flitz1")
 		if g.eigene.is_empty(): soll("Fahrzeug aus %s" % Welt.NAME[m], false); continue

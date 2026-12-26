@@ -9,7 +9,7 @@ func _ready() -> void:
 	for i in 60:
 		var q := Vector2(r.randf_range(-15, 14), r.randf_range(-13, 13)); var y := g.w.boden(q.x, q.y); if y < 5.5 or g.w.normale(Vector3(q.x, y, q.y)).y < .8 or g.nacht_.nah(Vector3(q.x, y, q.y), 5) or Welt.GEB[g.w.stoff(Vector3(q.x, y - .1, q.y))]: continue
 		var a := r.randf() * TAU; var s := Vector3(q.x + cos(a) * 5.4, 0, q.y + sin(a) * 5.4); s.y = g.w.boden(s.x, s.z) + .1; if s.y < 5.4: continue
-		k.weg.clear(); k.tut = {}; k.hat_haus = false; k.position = Vector3(q.x, y, q.y); k.heim = q; g.sp.position = s; g.sp.v = Vector3.ZERO; g.lager = {Welt.GLAS: 900}; g.mat = Welt.GLAS; g.form = 1; g.fo.wahl.kuppel = 1; g.fo.groesse.kuppel = 2.6; await warte(.3); g.sp.position = s; schau(k.position + Vector3(0, .2, 0)); await warte(.1)
+		k.weg.clear(); k.tut = {}; k.hat_haus = false; k.position = Vector3(q.x, y, q.y); k.heim = q; g.sp.position = s; g.sp.v = Vector3.ZERO; g.lager = {Welt.GLAS: 900}; g.mat = Welt.GLAS; g.werkzeug("kuppel_tuer"); g.fo.mass.clear(); await warte(.3); g.sp.position = s; schau(k.position + Vector3(0, .2, 0)); await warte(.1)
 		var c: Vector3 = g.fo.plan.tf.origin if g.fo.plan.has("tf") else Vector3.ZERO; if c.distance_to(k.position) > .3: continue      # Sicht versperrt, der Spieler würde es sehen
 		g.spruehen = true; await warte(.2); g.spruehen = false; await warte(1.6); var h := g.haus(k.position); n += 1; gut += 1 if h.gut else 0
 		if not h.gut: print("Info nicht gut: Kiri %s, Mitte %s, Spieler %s, %s, Hang %.2f, Text %s" % [k.position.snappedf(.1), c.snappedf(.1), g.sp.position.snappedf(.1), h, g.w.normale(k.position).y, g.fo.text])

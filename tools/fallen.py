@@ -21,3 +21,10 @@ for f in F:
             if i and re.match(r'(if|for|while) ', x) and i < len(L) - 1:
                 if not sys.argv[1:] and ('+' + z.rstrip('\n')) not in neu and subprocess.run(['git', 'ls-files', '--error-unmatch', f], capture_output=True).returncode == 0: break
                 print(f'{f}:{nr}: ... {x[:90]} ;; {" ; ".join(L[i + 1:])[:150]}'); break
+    # Zweite Falle: ein else in der nächsten Zeile gehört zum inneren if der Zeile darüber
+    Z = open(f).read().split('\n')
+    for i in range(len(Z) - 1):
+        ein = lambda q: len(q) - len(q.lstrip('\t'))
+        if ein(Z[i]) != ein(Z[i + 1]) or not re.match(r'\s*(else|elif)\b', Z[i + 1]): continue
+        L = teile(Z[i].strip()); k = re.match(r'(if|elif|for|while)\b', Z[i].strip())
+        if k and (any(re.match(r'if ', x) for x in L[1:]) or re.search(r': if ', re.sub(r'"[^"]*"', '""', L[0]))): print(f'{f}:{i + 2}: else gehört zum inneren if von Zeile {i + 1}: {Z[i].strip()[:110]}')

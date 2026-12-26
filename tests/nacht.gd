@@ -62,7 +62,7 @@ func _ready() -> void:
 	await warte(.3); soll("Nach drei Treffern beim Urklecks, Tank %d" % g.lager[Welt.BETON], n.nah(g.sp.position, 4) and g.lager[Welt.BETON] == 600)
 	# Große Nacht mit Ringmauer
 	n.ecken = 0; n.naechte = 4; n.stufe = 2; n._form(); n.leben = 100; n.kanten.clear(); for m in [Welt.BETON, Welt.HONIG, Welt.GUMMI]: g.lager[m] = 1500
-	await hin(neben(n.richtung + 2.6, 2.6)); g.formen_frei = 9; g.form = 2; g.fo.wahl.wand = 1; g.fo.groesse.ring = 6.0; g.mat = Welt.HONIG; schau(n.ort + Vector3(-.5, .1, -.5)); g.sp.neig = -1.2; g.jobs.append(g._job("ring", n.ort - Vector3(0, 1.2, 0), n.ort + Vector3(6, -1.2, 0), Former.DICK, 3.6)); await warte(2.0); g.tageszeit = Nacht.TAG - .5; await warte(1.0); st = g.t; var tx := 0.0; await hin(neben(n.richtung + 2.9, 4.4)); g.sp.position.y += 0; var L: Array[float] = []; var letzt := Time.get_ticks_usec(); var mal := 0
+	await hin(neben(n.richtung + 2.6, 2.6)); g.formen_frei = 9; g.werkzeug("ring"); g.fo.mass.ring = {"r": 6.0}; g.mat = Welt.HONIG; schau(n.ort + Vector3(-.5, .1, -.5)); g.sp.neig = -1.2; g.jobs.append(g._job("ring", n.ort - Vector3(0, 1.2, 0), n.ort + Vector3(6, -1.2, 0), Former.DICK, 3.6)); await warte(2.0); g.tageszeit = Nacht.TAG - .5; await warte(1.0); st = g.t; var tx := 0.0; await hin(neben(n.richtung + 2.9, 4.4)); g.sp.position.y += 0; var L: Array[float] = []; var letzt := Time.get_ticks_usec(); var mal := 0
 	while n.laeuft and g.t - st < 130:
 		var b: Kante = null; for x in n.kanten: if b == null or x.position.distance_to(n.ort) < b.position.distance_to(n.ort): b = x
 		if b and b.leben > 0: schau(b.mitte())

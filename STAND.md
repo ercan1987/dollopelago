@@ -1,6 +1,6 @@
 # Stand von Dollopelago
 
-Zuletzt: 26.12.2026 (fünfter Ausbau: neues Bauwerkzeug und „Rund gegen Eckig“, Runde 1). Spielbar unter **https://ercan1987.github.io/dollopelago/**. In jedem neuen Chat zuerst diese Datei lesen.
+Zuletzt: 27.12.2026 (sechster Ausbau: die Werkzeugwaffe mit zehn Aufsätzen, Feinbau und Werkstatt). Spielbar unter **https://ercan1987.github.io/dollopelago/**. In jedem neuen Chat zuerst diese Datei lesen.
 
 ## Was Ercan will (zuerst lesen)
 - **Bauen und Crafting nach der Minecraft-Idee in der Ich-Perspektive**, eigenständig, **rund statt viereckig**, darf weder aussehen noch sich anfühlen wie Minecraft
@@ -9,13 +9,32 @@ Zuletzt: 26.12.2026 (fünfter Ausbau: neues Bauwerkzeug und „Rund gegen Eckig�
 - Ziel seit 26.12.2026, wörtlich: „komplett neue Qualitätsebene“, „Wir wollen das neue Minecraft sein“
 - Seit 26.12.2026 **komplett getrennt von Rohbau**: eigenes Repo, eigener Chat, eigener englischer Name
 
+## Sechster Ausbau: Werkzeugwaffe, Feinbau, Werkstatt (27.12.2026)
+**Was Ercan gesagt hat:** „damit wir etwas mehr kontrolle über das bauen und platzieren haben. Es soll unterschiedliche Waffenfunktionen geben, die z.b. ganze kuppeln bauen, wände oder ganz viele andere arten von möglichkeiten etwas zu modellieren. Für den test am anfang würde ich erstmal alle freischalten“.
+
+**Zehn Aufsätze, 41 Funktionen** (`Former.WAFFEN`, `Former.FUNK`, Maße in `Former.MASS`)
+1. Sprüher: Strang, Weg, Zaun. 2. Kuppelkanone: Kuppel, Kuppel mit Tür, Rundhaus, Zelt, Schale, Kugel. 3. Mauerwerfer: Wand, Bogenwand, Ringmauer, Zinnenmauer, Torbogen. 4. Brückenschläger: Brücke, Rampe, Treppe, Platte. 5. Turmbauer: Turm, Wendeltreppe, Säule, Pilz, Kegel. 6. Röhrenbohrer: Röhre, Rutsche, Tunnel, Graben. 7. Schneider: Tür, Fenster, Loch, Kappen. 8. Kneter (Pinsel): Glätten, Ebnen, Heben, Senken, Umfärben. 9. Greifer: Versetzen, Kopieren, Einfügen, Räder. 0. Einrichter: Möbel
+- Ablauf im Code: Zielen ergibt eine **Haltung** (`_ziele`: Ort, Größe, Richtung), daraus rechnet `_planen` Vorschau, Kosten und Aufträge. Neue Funktion = Zeile in `WAFFEN`, `FUNK`, `MASS`, ein Zweig in `_planen` (und `kosten`), Form in `Welt.form` und `Welt.rahmen`, Zeichen in `Hud._funkbild`
+- `g.werkzeug("kuppel_tuer")` nimmt eine Funktion in die Hand (Geschichte und Tests). `g.form` ist der Aufsatz, `fo.wahl` die Funktion darin, `fo.mass` die eingestellten Maße
+- Schneiden und Bohren sind Aufträge mit `weg: true` (`Welt.abtrag`), Kneten ist `Welt.knete_pinsel`, ganze Bauwerke findet `Welt.ding` (zusammenhängend, höchstens etwa 19 m). Unter Bewohnern und dem Urklecks wird nichts weggenommen (`_trifft`)
+- Die Pistole sieht je Aufsatz anders aus (`Spieler.aufsatz`), beim Bauen fliegt ein Klecks zur Stelle, dort wächst die Form (`_schuss`, `warte` im Auftrag)
+- **Feinbau** (Taste C, am Handy der Knopf mit den Reglern): Nach dem Loslassen bleibt die Vorschau stehen. Breite, Höhe, Länge, Ebene, Drehen, Seite, Tiefe einstellen, dann links klicken oder „Bauen“. Rechts oder „Weg“ verwirft. Rad, Umschalt und Rad, Pfeile, Umschalt und Pfeile, R
+- Ohne Feinbau: Rad beim Drücken ändert die Höhe, Umschalt und Rad die Größe, am Handy Minus und Plus neben der Beschriftung. R dreht (nicht mehr Zurück, das ist Z)
+- **Alles frei:** `Spiel.ALLES_FREI := true`. Auf `false` gibt es die Aufsätze wieder der Reihe nach (`Auftraege.frei`), die Reihenfolge muss dann noch einmal durchdacht werden
+- **Werkstatt** (Knopf auf dem Titel): frische Insel, Stoff ohne Ende, keine Nächte, nichts wird gespeichert, „Drei Kanten rufen“ in den Optionen (`Spiel.werk`). Der eigene Spielstand bleibt unberührt
+- Nebenbei gefunden: Die Kanten rollten seit Runde 1 nicht sichtbar, sie sprangen von Feld zu Feld (ein `else` hing am falschen `if`). Jetzt rollen sie
+
+**Tests:** `tests/lauf.sh fein schnell` (Auswahl, alle Regler bei allen Formen, Versetzen, Treppe, Haus und Wendeltreppe begehen), mit `390x844 --touch` alles nur über die Knöpfe. `formen schnell` baut jede Funktion einmal und vergleicht die angezeigten Kosten mit den echten
+**Nicht geprüft:** echtes Handy und iPhone, die neuen Klänge mit dem Ohr. Ein großes Bauwerk anzuvisieren kostet mit dem Greifer einmal etwa 20 ms am Rechner, am Handy also spürbar mehr
+**Zweite Falle in GDScript:** Ein `else` in der nächsten Zeile gehört zum inneren `if` der Zeile darüber (`if a: x; if b: y` und darunter `else:`). `tools/fallen.py` findet jetzt auch das. Außerdem: gepackte Felder (`w.S`) sind Verweise, für einen Schnappschuss `.duplicate()`
+
 ## Fünfter Ausbau: Bauwerkzeug und „Rund gegen Eckig“, Runde 1 (26.12.2026)
 **Was Ercan gesagt hat:** Spielziel unklar, Aufsaugen und unförmige Masse ausscheiden, herumfliegen wie ein Silver Surfer, „immer dasselbe“, kein Überlebensdrang, kein Aufbaugefühl, keine belohnenden Errungenschaften. Zum Vorschlag „Rund gegen Eckig“: „ja sehr gute ideen“. Dazu: Pistole und Formen sind „sehr unkontrolliert“, man baut „irgendwelche merkwürdigen formen“, es soll schöner und kontrollierter werden, „dass man auch sieht wo und was man da gerade baut bzw beschiesst“.
 
 **Bauwerkzeug** (`scripts/former.gd`, `shaders/geist.gdshader`)
 - Vor dem Drücken steht schon die echte Form in echter Größe und Farbe da, am Boden ein Ring, unter dem Fadenkreuz Name, Maß und Kosten. Rot, wenn der Stoff nicht reicht. **Gebaut wird genau die Vorschau, halbe Formen gibt es nicht mehr**
 - Größe kommt vom Zielen, nicht vom Halten: drücken, ziehen, loslassen. Antippen baut das Standardstück. Wände rasten in 15 Grad und an anderen Wandenden ein (`enden`)
-- Varianten je Form (`ARTEN`, Pfeile, gleiche Taste noch mal oder Q): Strang dünn, mittel, dick. Kuppel mit Tür. Wand und Ringmauer. Brücke, Rampe, Platte. Neue Form 10 (Taste 0): Tür und Fenster ausschneiden (`Welt.schneide`)
+- Varianten je Form: seit dem sechsten Ausbau die Funktionen der Aufsätze, siehe oben
 - Freihand: Der Stift läuft dem Blick leicht nach (ruhige Linie), beginnt immer auf etwas Festem und schaut durch den eigenen frischen Strang hindurch (`_durch`). Vorher kroch er auf sich selbst zum Spieler, daher die Klumpen. Stehen bleiben lässt den Klecks wachsen
 - Saugen zeigt mit einem Ring, was gleich weg ist, und nennt Pflanzen, Tiere und Möbel beim Namen. Gebautes gibt zurück, was es gekostet hat (vorher das Dreifache)
 - Ring im Boden: Uniforms `ziel` und `zielf` in `boden`, `glas` und `gras`, gesetzt von `Spiel.ring()`. Die Vorschau dehnt feste Netze im Shader (`dehn`, `ring`, `bogen`), kein neues Netz je Bild

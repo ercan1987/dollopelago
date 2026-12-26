@@ -70,7 +70,9 @@ func schritt(dt: float) -> void:
 		DENKT: ph -= dt; _leib.scale = Vector3.ONE * s * z; if ph <= 0: _denke()
 		ROLLT:
 			ph += dt / dauer * tempo
-			if ph >= 1: position = nach; ph = .07 + .05 * s; tut = DENKT; _still(); if n.g.sp.position.distance_to(position) < 16: Sfx.play("rumms", -26 + art * 5, 1.7 - s * .4)
+			if ph >= 1:
+				position = nach; ph = .07 + .05 * s; tut = DENKT; _still()
+				if n.g.sp.position.distance_to(position) < 16: Sfx.play("rumms", -26 + art * 5, 1.7 - s * .4)
 			else:
 				var k := ph * ph * (3 - 2 * ph); position.y = lerpf(von.y, nach.y, k); var a := k * PI / 2; var d := Vector3(0, .5, -.5) * s; var c := Vector3(0, d.y * cos(a) - d.z * sin(a), d.y * sin(a) + d.z * cos(a)); _leib.transform = Transform3D(Basis(Vector3.RIGHT, a) * Basis.from_scale(Vector3.ONE * s * z), c + Vector3(0, 0, s * .5)); _auge.position = Vector3(0, c.y, k * s); _auge.scale = Vector3(s, s * maxf(.02, absf(k * 2 - 1)), s)
 		BEISST:
