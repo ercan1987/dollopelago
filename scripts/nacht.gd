@@ -96,10 +96,14 @@ func schritt(dt: float) -> void:
 		_leib.rotation.y = lerp_angle(_leib.rotation.y, atan2(d.x, d.z), minf(1, dt * 2.5)); var a := sin(_t * 2.1) * .025 + sin(_t * 26) * .07 * _wackel; _leib.scale = Vector3(1 - a, 1 + a, 1 - a) if not eckig else Vector3.ONE
 		var q := Vector2(sp.position.x - ort.x, sp.position.z - ort.z); var R := radius() + .4      # man kann nicht durch ihn hindurchlaufen
 		if not sp.faehrt and q.length() < R and sp.position.y < ort.y + radius() * 1.5: q = q.normalized() * R if q.length() > .01 else Vector2(R, 0); sp.position.x = ort.x + q.x; sp.position.z = ort.z + q.y
+		for x in g.leute:      # Bewohner gehen um ihn herum
+			var e := Vector2(x.position.x - ort.x, x.position.z - ort.z); if e.length() < R and x.wild == null: e = e.normalized().rotated(.12) * R; x.position.x = ort.x + e.x; x.position.z = ort.z + e.y
 		if sp.faehrt:      # Wagen federn an ihm ab
 			var f := sp.faehrt; var e := Vector2(f.position.x - ort.x, f.position.z - ort.z); var S := radius() + f.breit + .4
 			if e.length() < S: e = e.normalized() * S; f.position.x = ort.x + e.x; f.position.z = ort.z + e.y; if absf(f.tempo) > 1.5: f.tempo *= -.45; f.rumms = .5; _wackel = 1.0; Sfx.play("boing", -5, .7)
-	if not kennt and weit < 9: kennt = true
+	if not kennt and weit < 9:
+		kennt = true; g.txt_t = 0
+		if g.au.vorbei(24) and not friedlich() and naechte == 0: g.tageszeit = maxf(g.tageszeit, TAG - 90); g.hud.sage("Heute Nacht kommen die Kanten. Baust du mir eine Mauer?")      # alte Spielstände: gleich die erste Nacht
 	_fuettern(dt, weit); _murmeln(dt)
 	if ecken > 0: _heil += dt * (3.0 if weit < 7 else 1.0); if _heil > 9: _heil = 0; ecken -= 1
 	for k: Kante in kanten.duplicate():
@@ -270,7 +274,7 @@ func text() -> Dictionary:
 		for k in kanten: if b == null or k.position.distance_to(ort) < b.position.distance_to(ort): b = k
 		if b: o.ort = b.mitte() + Vector3(0, b.s, 0)
 		return o
-	if not kennt and g.au.vorbei(24): return {"wer": "Rita", "t": "Der Urklecks ist aufgewacht! Er macht deinen Tank größer.", "tipp": "Nachts wollen die Kanten ihn eckig machen. Sag ihm hallo", "k": -1.0, "ort": ort + Vector3(0, radius() * 2 + 1, 0)}
+	if not kennt and g.au.vorbei(24) and Welt.ecke == Vector2i.ZERO: return {"wer": "Urklecks", "t": "Gähn! Ich bin der Urklecks. Je größer ich werde, desto mehr passt in deinen Tank.", "tipp": "Nachts wollen die Kanten mich eckig machen. Komm mal rüber!", "k": -1.0, "ort": ort + Vector3(0, radius() * 2 + 1, 0)}
 	return {}
 func hunger() -> Dictionary:
 	if stufe >= 4: return {}

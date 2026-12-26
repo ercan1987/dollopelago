@@ -19,7 +19,7 @@ var rahm := MeshInstance3D.new()
 var mat := ShaderMaterial.new()
 var rmat := ShaderMaterial.new()
 var wahl := {}                    # Form -> Nummer der Variante
-var groesse := {"kuppel": 2.6, "turm": 6.0, "ring": 4.2, "platte": 2.0, "stempel": 2.4, "fahrzeug": 1.6}
+var groesse := {"kuppel": 2.6, "turm": 6.0, "ring": 4.2, "platte": 2.0, "stempel": 2.4, "fahrzeug": 2.2}
 var enden: Array[Vector3] = []    # Wandenden, an denen die nächste Wand einrastet
 var plan := {}                    # was beim Loslassen entsteht
 var start: Variant = null
@@ -33,6 +33,8 @@ var _stift := Vector3.ZERO
 var _letzt := Vector3.ZERO
 var _weit := 4.0
 var _netze := {}
+var _ruhe := 0.0
+var _ruhe_r := Vector3.ZERO
 
 func bau(spiel: Spiel) -> void:
 	g = spiel; w = g.w
@@ -106,7 +108,9 @@ func _menge() -> int: return g.lager.get(g.mat, 0)
 # ---------- Jedes Bild ----------
 func schritt(dt: float, a: Vector3, r: Vector3) -> void:
 	var f := form(); var halt := g.spruehen; ok = true; text = ""; netz.visible = false; rahm.visible = false; g.ring(Vector3.ZERO, 0, Color.WHITE, 0)
-	if not halt and start != null: _los(f); start = null; _zog = false; _key = ""; return
+	if not halt and start != null: _los(f); start = null; _zog = false; _key = ""; _ruhe = 1.6; _ruhe_r = r; return
+	if halt or _ruhe_r.dot(r) < .9965: _ruhe = 0.0      # frisch Gebautes erst einmal zeigen, die nächste Vorschau kommt mit der nächsten Bewegung
+	_ruhe -= dt; if _ruhe > 0: return
 	if f == "strang": _strang(dt, a, r, halt); return
 	var z: Variant = g.ziel if g.ziel != null else g._unten(a, r)
 	if halt and start == null:
@@ -166,7 +170,7 @@ func _planen(f: String, z: Variant, a: Vector3, r: Vector3) -> Dictionary:
 			var c: Vector3 = start if start != null else _fang(f, z); var hi := minf(11.4, L / 140.0)
 			if start != null and absf(g.sp.neig - _neig) > .06: _zog = true
 			if _zog and start != null: groesse.turm = clampf(snappedf(a.y + r.y / maxf(.15, Vector2(r.x, r.z).length()) * maxf(2.8, Vector2(c.x - a.x, c.z - a.z).length()) - c.y, .4), 2.6, 11.4)
-			var H := clampf(groesse.turm, 2.6, maxf(2.6, hi)); var d := _raste(g.sp.position - c); var j := g._job("turm", c, c + d * 3, .37, H); j.b.y = j.a.y; var p := c + d * 2.35; var ko := int(140 * H)
+			var H := clampf(groesse.turm, 2.6, maxf(2.6, hi)); var d := _ausgang(c, 2.7); var j := g._job("turm", c, c + d * 3, .37, H); j.b.y = j.a.y; var p := c + d * 2.35; var ko := int(140 * H)
 			return _teuer({"t": "Turm   %s m hoch" % _m(H), "jobs": [j], "jobs_m": c, "zur": d, "netz": "turm", "dehn": Vector3(0, (H + 1.0) * .5 - .4, 0), "tf": Transform3D(Basis.IDENTITY, c + Vector3(0, (H + 1.0) * .5, 0)), "kreis": [c, -2.7], "tuer": _tuertf(Vector3(p.x, c.y + .1, p.z), d)}, ko)
 		"wand": return _ringmauer(z, a, r) if v == "ring" else _mauer(z, a, r)
 		"bruecke":
@@ -211,6 +215,7 @@ func _ausgang(c: Vector3, R: float) -> Vector3:
 	for i in 13:
 		var d := z.rotated(Vector3.UP, ((i + 1) / 2) * (1 if i % 2 else -1) * PI / 12); var k := ((i + 1) / 2) * .12
 		for e: float in [.7, 2.2]: k += absf(_grund(c.x + d.x * (R + e), c.z + d.z * (R + e), c.y + 1.0) - c.y) * (.8 if e < 1 else .5)
+		var v := Vector3(c.x, 0, c.z) + d * (R + .8); v.y = maxf(c.y, _grund(v.x, v.z, c.y)) + 1.0; if w.strahl(v, d, 2.4) != null: k += 2.0      # da steht schon etwas
 		if k < bk: bk = k; best = d
 	return best
 ## Kosten eintragen und absagen, wenn der Stoff nicht reicht. Halbe Formen gibt es nicht mehr

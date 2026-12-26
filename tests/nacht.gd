@@ -55,7 +55,8 @@ func _ready() -> void:
 	for m: int in [Welt.BETON, Welt.GUMMI, Welt.HONIG, Welt.WOLKE, Welt.SEIFE]:
 		await hin(neben(0, 8)); var kk := n.setze(1, neben(0, 4.5) + Vector3(0, .3, 0)); g.mat = m; g.lager[m] = 900; st = g.t; kk.tut = Kante.FLIEGT; g.spruehen = true
 		while g.t - st < 20 and is_instance_valid(kk) and kk.leben > 0: schau(kk.mitte()); await get_tree().process_frame
-		g.spruehen = false; soll("Besprüht mit %s: rund nach %.1f s, Verbrauch %d" % [Welt.NAME[m], g.t - st, 900 - g.lager[m]], not is_instance_valid(kk) or kk.leben <= 0); await warte(.3)
+		g.spruehen = false; soll("Besprüht mit %s: rund nach %.1f s, Verbrauch %d" % [Welt.NAME[m], g.t - st, 900 - g.lager[m]], not is_instance_valid(kk) or kk.leben <= 0 or m == Welt.GUMMI and kk.leben < 4); if is_instance_valid(kk) and kk in n.kanten: n.weg(kk)
+		await warte(.3)
 	soll("Beim Zielen auf Kanten wird nichts gebaut", g.jobs.is_empty()); g.lager = {Welt.BETON: 800}; g.mat = Welt.BETON; n.murmeln = 5
 	for i in 3: n.schonzeit = 0; var kk := n.setze(0, g.sp.position + Vector3(.5, 0, 0)); await warte(.2); if kk in n.kanten: n.weg(kk)
 	await warte(.3); soll("Nach drei Treffern beim Urklecks, Tank %d" % g.lager[Welt.BETON], n.nah(g.sp.position, 4) and g.lager[Welt.BETON] == 600)

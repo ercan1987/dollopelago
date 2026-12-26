@@ -385,6 +385,8 @@ func auftrag(f: String, a: Vector3, b: Vector3, r: float, h: float, m: int, y0: 
 		for z in range(z0, z1 + 1):
 			var i := x0 + z * N + y * NN
 			for x in range(x0, x1 + 1):
+				if f == "turm" and S[i] < 170 and not GEB[M[i]]:      # Türme am Hang: drinnen ist der Berg weg
+					var c := minf(5.7 - r - Vector2(x - a.x, z - a.z).length(), minf(y - a.y + .1, a.y + h + 2.0 - y)); if c > -1.0: S[i] = maxi(S[i], clampi(int(128 + c * K), 0, 255))
 				var d := form(f, Vector3(x, y, z), a, b, r, h)
 				if d < 3.0:
 					var n := maxi(1, int(128 + d * K)); var v := S[i]; var w := mini(n, v)

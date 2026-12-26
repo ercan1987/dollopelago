@@ -181,7 +181,7 @@ func _besuche() -> bool:
 	var d: Variant = Teilen.auspacken(w, info.insel); var c := ConfigFile.new(); if c.load("user://insel2.cfg") == OK: einst.merge(c.get_value("s", "einst", {}), true)
 	if d is String: link_fehler = d; w.laden("res://assets/welt/insel.bin"); w._offen.clear(); w._geaendert.clear(); return false
 	besuch = str(info.get("name", "")).strip_edges().left(20); if besuch == "": besuch = "einem Freund"
-	au.nachbarn(); auftrag = Auftraege.FREI; formen_frei = FORMEN.size(); lager = {Welt.LEHM: 200, Welt.BETON: 600, Welt.GUMMI: 500, Welt.WOLKE: 400}; mat = Welt.GUMMI; w.rechne(100000000); sp.position = d.pos + Vector3(0, .2, 0); sp.dreh = d.dreh; licht_p.assign(d.licht); de.antenne.visible = false; bogen_fest = d.bogen; de.lava_kalt = 1.0 if d.kalt else 0.0
+	au.nachbarn(); auftrag = Auftraege.FREI; formen_frei = 9; lager = {Welt.LEHM: 200, Welt.BETON: 600, Welt.GUMMI: 500, Welt.WOLKE: 400}; mat = Welt.GUMMI; w.rechne(100000000); sp.position = d.pos + Vector3(0, .2, 0); sp.dreh = d.dreh; licht_p.assign(d.licht); de.antenne.visible = false; bogen_fest = d.bogen; de.lava_kalt = 1.0 if d.kalt else 0.0
 	if w.abstand(sp.position + Vector3(0, 1, 0)) < 0: sp.position.y = w.boden(sp.position.x, sp.position.z) + .1
 	for i in mini(leute.size(), d.leute.size()): var x := leute[i]; x.position = d.leute[i][0]; x.hat_haus = d.leute[i][1]; x.weg = []; x.heim = Vector2(x.position.x, x.position.z)
 	for e: Array in d.wagen: flitzer_neu(e[0], e[1], e[2])
@@ -224,7 +224,7 @@ func _lade() -> void:
 	for v: Dictionary in c.get_value("s", "vorlagen", []): vorlagen.append(_aus(v))
 	for e: Array in c.get_value("s", "eigene", []): flitzer_neu(_aus(e[0]), e[1], e[2])
 	var re: Array = c.get_value("s", "rennen", [{}, 0]); rennen.best = re[0]; rennen.siege = re[1]; au.stoffe = c.get_value("s", "wagen", {})
-	if au.vorbei(8): formen_frei = FORMEN.size()
+	if au.vorbei(8): formen_frei = 9
 	if au.vorbei(7): de.antenne.visible = false
 	if auftrag == 8: au.boot_t = 0; de.boot.visible = true
 	if au.vorbei(8): de.boot.visible = true; de.boot.position = Vector3(5, Welt.WASSER, 17.6); de.boot.rotation.y = PI + .3; au.nachbarn()
@@ -529,7 +529,7 @@ func _reise_an() -> void:
 func _platz(dt: float) -> void:
 	if not Welt.drin(Vector3.ZERO, 20): return
 	var f := sp.faehrt != null and sp.faehrt != de.kahn
-	for p in de.blasen_schritt(dt, t, au.nr == 10 or au.vorbei(10), sp.position + Vector3(0, -.6, 0) + (sp.faehrt.vorn() if f else Vector3(0, 1.4, 0)), 3.0 if f else 1.7):
+	for p in de.blasen_schritt(dt, t, (au.nr == 10 or au.vorbei(10)) and not nacht_.laeuft, sp.position + Vector3(0, -.6, 0) + (sp.faehrt.vorn() if f else Vector3(0, 1.4, 0)), 3.0 if f else 1.7):
 		taschen.saft += 1; hud.sage(["Platsch! Eine Beere!", "Und noch eine!", "Blubb!", "Volltreffer!"][de.geplatzt % 4]); Sfx.play("plopp", 0, .7 + de.geplatzt % 5 * .12); Sfx.play("matsch", -8, 1.5); sp.ruck = .4; brumm(35); au.erfolg("blasen", de.geplatzt)
 		for i in 34: funke(p, Vector3(randf_range(-5, 5), randf_range(1, 7), randf_range(-5, 5)), Welt.GUMMI, 1.1)
 ## Fahrzeuge in der Nähe, Lava, Stupser, höchster Bau

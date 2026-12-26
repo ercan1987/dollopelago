@@ -33,13 +33,16 @@ static var _netz := {}
 
 static func netz(art_: int, rund: int) -> ArrayMesh:
 	var k := "%d%d" % [art_, rund]; if _netz.has(k): return _netz[k]
-	var F: Array = [["6a70a0", "868cba"], ["585c8e", "7a80b4"], ["454872", "686da4"]][art_]; var b := Bau.new(); var r: float = [.03, .13, .27][rund]; b.box(Vector3.ZERO, Vector3.ONE * .96, Color(F[0]), r, 1 if rund == 0 else 3)
+	var F: Array = [["7a80b4", "989ecb"], ["686da2", "8a90c4"], ["555988", "787eb6"]][art_]; var b := Bau.new(); var r: float = [.03, .13, .27][rund]; b.box(Vector3.ZERO, Vector3.ONE * .96, Color(F[0]), r, 1 if rund == 0 else 3)
 	var q := .62 - rund * .1; for i in 6: var d := Vector3.ZERO; d[i / 2] = 1.0 if i % 2 else -1.0; var g := Vector3.ONE * q; g[i / 2] = .08; b.box(d * .47, g, Color(F[1]), .02)
 	_netz[k] = b.mesh(); return _netz[k]
 static func augen() -> ArrayMesh:
 	if _netz.has("a"): return _netz.a
-	var b := Bau.new(); var R := Bau.lampe("ff5a3c"); for x: float in [-.2, .2]: b.box(Vector3(x, .1, .52), Vector3(.17, .13, .05), R, .012)
-	b.box(Vector3(0, -.2, .52), Vector3(.42, .065, .05), R, .012); _netz.a = b.mesh(); return _netz.a
+	var b := Bau.new(); var R := Bau.lampe("ff5a3c")
+	for z: float in [.52, -.52]:      # vorn und hinten ein Gesicht, damit man sie immer erkennt
+		for x: float in [-.2, .2]: b.box(Vector3(x, .1, z), Vector3(.17, .13, .05), R, .012)
+		b.box(Vector3(0, -.2, z), Vector3(.42, .065, .05), R, .012)
+	_netz.a = b.mesh(); return _netz.a
 func _init(nacht: Nacht, art_: int, p: Vector3, staerke := 1.0) -> void:
 	n = nacht; w = n.w; art = art_; s = GROESSE[art]; voll = LEBEN[art] * staerke; leben = voll; position = p; von = p; nach = p
 	for o: MeshInstance3D in [_leib, _auge]: o.material_override = n.g.de.mat; o.scale = Vector3.ONE * s; o.position.y = s * .5; o.visibility_range_end = 95; add_child(o)

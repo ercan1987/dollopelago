@@ -141,14 +141,14 @@ func _kreuz() -> void:
 ## Woher die Kanten kommen
 func _rotpfeil(a: Rect2) -> void:
 	var n := g.nacht_; if not n.warnt() and not (n.laeuft and n.kanten.is_empty()): return
-	var o := n.tor() + Vector3(0, 2.5, 0); var c := g.sp.cam; var hinten := c.is_position_behind(o); var p := c.unproject_position(o); var r := a.grow(-54); r.position.y += 90; r.size.y -= 200
+	var o := n.tor() + Vector3(0, 2.5, 0); var c := g.sp.cam; var hinten := c.is_position_behind(o); var p := c.unproject_position(o); var r := a.grow(-54); r.position += Vector2(34, maxf(90, _kart + 40)); r.size -= Vector2(60, 130 + maxf(90, _kart + 40))
 	if hinten or not r.has_point(p): var q := (p - size / 2) * (-1.0 if hinten else 1.0); q = q.normalized() * size.length(); p = (size / 2 + q).clamp(r.position, r.end)
 	var w := 15 + sin(g.t * 6) * 2.5; draw_rect(Rect2(p - Vector2.ONE * (w + 3), Vector2.ONE * (w + 3) * 2), HELL); draw_rect(Rect2(p - Vector2.ONE * w, Vector2.ONE * w * 2), Color("e23b2e")); draw_colored_polygon(PackedVector2Array([p + Vector2(-8, -5), p + Vector2(8, -5), p + Vector2(0, 9)]), HELL)
 ## Urklecks, Murmeln, Tageszeit und eigene Ecken auf einen Blick
 var _kl := Rect2()
 func _klecks(a: Rect2, hoch: bool) -> void:
 	var n := g.nacht_; _kl = Rect2(); if not n.visible or not g.au.vorbei(1) or g.rennen.an: return
-	var b := 236.0; var h := 38.0; var p := a.position + Vector2(66, _kart + 12); if not hoch: p = Vector2(maxf(a.position.x + 10 + minf(a.size.x - 76, 470) + 10, a.end.x - 60 - b), a.position.y + 10); if p.x + b > a.end.x - 56: p = a.position + Vector2(66 if size.y > 480 else 10, _kart + (12 if size.y > 480 else 58))
+	var b := 256.0; var h := 38.0; var p := a.position + Vector2(66, _kart + 12); if not hoch: p = Vector2(maxf(a.position.x + 10 + minf(a.size.x - 76, 470) + 10, a.end.x - 60 - b), a.position.y + 10); if p.x + b > a.end.x - 56: p = a.position + Vector2(66 if size.y > 480 else 10, _kart + (12 if size.y > 480 else 58))
 	_kl = Rect2(p, Vector2(b, h)); kasten(Rect2(p + Vector2(0, 3), _kl.size), Color(TIN, .5), 19); kasten(_kl, HELL, 19)
 	# Uhr: gelber Bogen für den Tag, dunkler für die Nacht
 	var m := p + Vector2(20, 19); var ge := Nacht.TAG + Nacht.NACHT; var u := g.tageszeit / ge; draw_arc(m, 11, -PI / 2, -PI / 2 + TAU * Nacht.TAG / ge, 24, GELB, 4, true); draw_arc(m, 11, -PI / 2 + TAU * Nacht.TAG / ge, PI * 1.5, 14, Color("4a4f8a"), 4, true); var w := -PI / 2 + TAU * u; kreis(m + Vector2(cos(w), sin(w)) * 11, 4.2, KOR if n.warnt() or n.laeuft else TIN)
@@ -160,7 +160,7 @@ func _klecks(a: Rect2, hoch: bool) -> void:
 	draw_arc(q + Vector2(0, 3), 4, .4, PI - .4, 7, TIN, 1.6, true); var k: float = n.leben / Nacht.LEBEN[n.stufe] if n.laeuft else 1.0 if n.stufe >= 4 else float(n.satt) / n.braucht(); var rr := Rect2(q + Vector2(20, 3), Vector2(62, 8)); tx(text, q + Vector2(20, -2), "Stufe %d" % n.stufe if not n.laeuft else "Leben", 12, TIN); kasten(rr, Color(TIN, .16), 4); if k > .02: kasten(Rect2(rr.position, Vector2(maxf(8, rr.size.x * k), 8)), KOR if n.laeuft else TUE, 4)
 	# Murmeln im Beutel
 	var mm := p + Vector2(156, 19); kreis(mm, 9, Color("8f7fe0")); kreis(mm + Vector2(2, 2), 4, Color("7ef0c8")); kreis(mm + Vector2(-3, -4), 2.4, Color.WHITE); tx(fett, mm + Vector2(13, 6), str(n.murmeln), 16, TIN)
-	for i in 3: var e := p + Vector2(202 + i * 13 - 6, 19); if i < n.ecken: draw_rect(Rect2(e - Vector2(5, 5), Vector2(10, 10)), Color("e23b2e"))
+	for i in 3: var e := p + Vector2(212 + i * 13, 19); if i < n.ecken: draw_rect(Rect2(e - Vector2(5, 5), Vector2(10, 10)), Color("e23b2e"))
 	else: kreis(e, 5, TUE)
 func _auftrag(a: Rect2, x: Dictionary, hoch: bool) -> void:
 	var b := minf(a.size.x - 76, 470); var z := 18 if b > 380 else 16; var zt := 14; var h1 := text.get_multiline_string_size(x.t, HORIZONTAL_ALIGNMENT_LEFT, b - 78, z).y; var h2 := text.get_multiline_string_size(x.tipp, HORIZONTAL_ALIGNMENT_LEFT, b - 78, zt).y; var h := h1 + h2 + 20 + (12 if x.k >= 0 else 0); var k := 1 - pow(1 - minf(1, neu_t * 2), 3); var p := a.position + Vector2(10, 10 - (1 - k) * (h + 30))
@@ -345,8 +345,12 @@ func _karte(r: Rect2) -> void:
 func _erfolge(r: Rect2, hoch: bool) -> void:
 	var sp := 1 if hoch else 2; var ze := ceili(Auftraege.ERFOLGE.size() / float(sp)); var zh := minf(50.0, (r.size.y - 82) / ze); var sb := (r.size.x - 32) / sp
 	for i in Auftraege.ERFOLGE.size():
-		var e: Array = Auftraege.ERFOLGE[i]; var w: float = g.au.stand.get(e[0], 0); var da: bool = w >= e[3]; var p := r.position + Vector2(16 + (i / ze) * sb, 66 + (i % ze) * zh); _stern(p + Vector2(18, zh / 2), 12, GELB if da else Color(TIN, .18))
-		tx(text, p + Vector2(40, zh * .42), e[1], 16, TIN); tx(text, p + Vector2(40, zh * .42 + 15), e[2], 12, Color("8a5f6e")); tx(text, p + Vector2(0, zh * .42), "geschafft" if da else "%d / %d" % [int(w), e[3]], 12, TUE.darkened(.2) if da else Color("8a5f6e"), HORIZONTAL_ALIGNMENT_RIGHT, sb - 14)
+		var e: Array = Auftraege.ERFOLGE[i]; var w: float = g.au.stand.get(e[0], 0); var da: bool = w >= e[3]; var p := r.position + Vector2(16 + (i / ze) * sb, 66 + (i % ze) * zh); _stern(p + Vector2(18, zh / 2), minf(12, zh * .42), GELB if da else Color(TIN, .18))
+		var z2 := "geschafft" if da else "%d / %d" % [int(w), e[3]]; var f2 := TUE.darkened(.2) if da else Color("8a5f6e")
+		if zh < 34:      # wenig Platz: Name und Erklärung in einer Zeile
+			var y := zh * .5 + 5; tx(text, p + Vector2(36, y), e[1], 13, TIN); tx(text, p + Vector2(0, y), z2, 11, f2, HORIZONTAL_ALIGNMENT_RIGHT, sb - 14); var pl := sb - 14 - 140 - breit(text, z2, 11) - 6; var q := 11; while breit(text, e[2], q) > pl and q > 8: q -= 1
+			tx(text, p + Vector2(140, y), e[2], q, Color("8a5f6e")); continue
+		tx(text, p + Vector2(40, zh * .42), e[1], 16, TIN); tx(text, p + Vector2(40, zh * .42 + 15), e[2], 12, Color("8a5f6e")); tx(text, p + Vector2(0, zh * .42), z2, 12, f2, HORIZONTAL_ALIGNMENT_RIGHT, sb - 14)
 func _optionen(r: Rect2, hoch: bool) -> void:
 	var e := g.einst; var K := [["heim", "Zurück zu meiner Insel", GELB] if g.besuch != "" else ["teile", "Insel als Link teilen", GELB], ["e_grafik", "Grafik: " + ["Auto", "Schön", "Schnell"][e.grafik]], ["e_blick", "Umschauen: " + ["Langsam", "Normal", "Schnell"][e.blick]], ["e_musik", "Musik: " + ("An" if e.musik else "Aus")], ["e_friedlich", "Kanten: " + ("Aus, nur bauen" if e.friedlich else "An")]]
 	if g.hand(): K.append_array([["e_vibra", "Vibration: " + ("An" if e.vibra else "Aus")], ["e_gross", "Knöpfe: " + ("Groß" if e.gross else "Normal")], ["e_links", "Sprühen mit: " + ("Links" if e.links else "Rechts")]])
