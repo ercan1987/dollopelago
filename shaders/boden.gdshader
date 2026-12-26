@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode ambient_light_disabled, cull_back, specular_disabled;
-// Weiche Knete-Landschaft. COLOR.a = Nische, UV.x = Leuchten, UV.y = Art (0 Erde, 1 Gras, 2 glatt, 3 gebaut, 4 Regenbogen, 5 Turbolack)
+// Weiche Knete-Landschaft. COLOR.a = Nische, UV.x = Leuchten, UV.y = Art (-1 Turbolack, 0 Erde, 1 Gras, 2 glatt, 3 gebaut, 4 Regenbogen). Die Reihenfolge zählt: am Rand laufen die Werte ineinander
 uniform float nacht = 0.0;
 uniform float sonne = 0.3;
 uniform vec3 dunst : source_color = vec3(0.98, 0.80, 0.72);
@@ -28,7 +28,7 @@ void fragment() {
 	float s = fract(wp.y * 0.62 + w * 0.55);
 	float band = smoothstep(0.0, 0.12, s) * smoothstep(0.55, 0.42, s);
 	float steil = 1.0 - smoothstep(0.55, 0.85, n.y);
-	float erde = 1.0 - smoothstep(0.0, 0.6, art);
+	float erde = (1.0 - smoothstep(0.0, 0.6, art)) * step(-0.2, art);
 	c = mix(c, c * 0.84 + vec3(0.02, 0.0, 0.03), band * erde * (0.30 + 0.70 * steil));
 	float gras = clamp(1.0 - abs(art - 1.0) * 1.6, 0.0, 1.0);
 	float fleck = texture(rau, wp.xz * 0.011 + 0.3).r;      // große helle und satte Wiesenflecken
@@ -36,8 +36,9 @@ void fragment() {
 	c = mix(c, mix(mix(vec3(0.66, 0.42, 0.34), c, 0.25), wiese, smoothstep(0.30, 0.62, n.y + (w - 0.6) * 0.3)), gras);
 	if (art > 3.5) {
 		vec3 rb = 0.72 + 0.28 * cos(6.283 * (wp.y * 0.22 + (wp.x + wp.z) * 0.10) + vec3(0.0, 2.1, 4.2));
-		c = art < 4.5 ? mix(c, rb, clamp((art - 3.5) * 2.5, 0.0, 1.0)) : mix(c, mix(vec3(0.98, 0.85, 0.30), c, step(0.45, fract((wp.x + wp.z) * 0.9 - TIME * 1.4))), clamp((art - 4.5) * 2.5, 0.0, 1.0));
+		c = mix(c, rb, clamp((art - 3.5) * 2.5, 0.0, 1.0));
 	}
+	if (art < -0.4) c = mix(c, mix(vec3(0.98, 0.85, 0.30), c, step(0.45, fract((wp.x + wp.z) * 0.9 - TIME * 1.4))), clamp((-0.4 - art) * 2.5, 0.0, 1.0));
 	c *= (0.93 + 0.14 * b0) * mix(1.0, 0.84, smoothstep(0.72, 0.97, dot(c, vec3(0.3334))));      // helle Böden nicht ausbrennen lassen
 	float naehe = smoothstep(5.75, 5.05, wp.y); c = mix(c, c * vec3(0.72, 0.70, 0.74), naehe * 0.7);
 	float ao = mix(0.42, 1.0, COLOR.a);
@@ -52,7 +53,7 @@ void fragment() {
 	e = mix(e, c * mix(1.05, 1.25, nacht) + 0.06, UV.x);
 	if (zielf.a > 0.0) {      // Zielring: Fläche zart, Rand kräftig mit heller Außenlinie
 		vec3 zd = wo - ziel.xyz; float l = (ziel.w < 0.0 ? length(zd.xz) + step(7.0, abs(zd.y)) * 99.0 : length(zd)) - abs(ziel.w); float br = clamp(fwidth(l) * 1.6, 0.045, 0.15);
-		e = mix(e, zielf.rgb, zielf.a * (smoothstep(0.0, -br, l) * 0.30 + smoothstep(br * 1.6, br * 0.6, abs(l)) * 0.65)); e = mix(e, vec3(1.0, 0.98, 0.94), zielf.a * smoothstep(br, br * 0.3, abs(l - br * 1.8)) * 0.9);
+		e = mix(e, zielf.rgb, zielf.a * (smoothstep(0.0, -br, l) * 0.16 + smoothstep(br * 1.6, br * 0.6, abs(l)) * 0.65)); e = mix(e, vec3(1.0, 0.98, 0.94), zielf.a * smoothstep(br, br * 0.3, abs(l - br * 1.8)) * 0.9);
 	}
 	float d = smoothstep(34.0, 125.0, weit) * 0.75 + smoothstep(180.0, 330.0, weit) * 0.25;
 	ALBEDO = c * ao * (1.0 - UV.x * 0.7) * (1.0 - min(1.0, d * 1.33));

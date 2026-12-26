@@ -1,6 +1,6 @@
 # Stand von Dollopelago
 
-Zuletzt: 27.12.2026 (sechster Ausbau: die Werkzeugwaffe mit zehn Aufsätzen, Feinbau und Werkstatt). Spielbar unter **https://ercan1987.github.io/dollopelago/**. In jedem neuen Chat zuerst diese Datei lesen.
+Zuletzt: 26.12.2026 (siebter Ausbau: Optimierung von Vorschau, Bauflächen, Handy-Anzeige und Tempo). Spielbar unter **https://ercan1987.github.io/dollopelago/**. In jedem neuen Chat zuerst diese Datei lesen.
 
 ## Was Ercan will (zuerst lesen)
 - **Bauen und Crafting nach der Minecraft-Idee in der Ich-Perspektive**, eigenständig, **rund statt viereckig**, darf weder aussehen noch sich anfühlen wie Minecraft
@@ -9,12 +9,26 @@ Zuletzt: 27.12.2026 (sechster Ausbau: die Werkzeugwaffe mit zehn Aufsätzen, Fei
 - Ziel seit 26.12.2026, wörtlich: „komplett neue Qualitätsebene“, „Wir wollen das neue Minecraft sein“
 - Seit 26.12.2026 **komplett getrennt von Rohbau**: eigenes Repo, eigener Chat, eigener englischer Name
 
-## Sechster Ausbau: Werkzeugwaffe, Feinbau, Werkstatt (27.12.2026)
+## Siebter Ausbau: Optimierung (26.12.2026)
+**Was Ercan gesagt hat:** „Bitte weiter optimieren“. Gemeint ist das Vorhandene, keine neuen großen Dinge. „Würfeltürme“ (Runde 2) erst nach seinem Urteil zu den Werkzeugen.
+
+- **Fehler behoben:** In der Fassung davor waren alle Meldungen (`Hud.sage`) unsichtbar, außer auf kleinen Handys quer. Ursache war die Einzeilen-Falle. `fein` prüft jetzt mit `hud.sag_ort`, ob eine Meldung wirklich gemalt wird
+- **Vorschau:** nah an der Kamera durchsichtig statt Nebel, beim Laufen blasser (`_da`). Formen entstehen nie im eigenen Körper (`_platz`, `_gefangen`): volle rücken nach vorn, hohle gehen um den Spieler herum
+- **Preis:** Der angezeigte Preis ist genau der bezahlte (`bezahlt` im Auftrag)
+- **Flächen** (`Welt._teilnetz`): Punkte liegen genau auf der Form, Vierecke werden entlang der Kante geteilt (vorher hatten Mauerkronen Zacken), Schattierung zwischen acht Nachbarn gemittelt (vorher Streifen), Gebautes setzt sich am Rand gegen den Boden durch. Danach immer neu backen: `godot --headless --path . -s tools/backen.gd && python3 tools/packen.py`. Die Insel selbst bleibt gleich, alte Links gelten weiter
+- **Anzeige:** Zwei Ebenen. `ruhig` (Auftrag, Waffen, Vorrat, Knöpfe) wird nur neu gemalt, wenn sich `_schluessel()` ändert. **Neues, das dort steht, muss in den Schlüssel.** Alle Zeichen kommen aus einem Bild, `assets/ui/zeichen.res`, gemalt von `tools/zeichen.gd`
+- **Tempo (gemessen am Rechner):** Zeichenaufrufe am Start 196 auf 108, am Berg 180 auf 92. Bauwerk anschauen: längstes Bild 20 auf 5 ms, weil Suche und Leuchthülle über mehrere Bilder verteilt sind. Kopieren, Einfügen und Räder brauchen weiter einmal etwa 17 ms
+- **Tipp:** Beim dritten Bauwerk weist das Spiel einmal auf den Feinbau hin (`einst.tipp_fein`)
+- **`tools/fallen.py`** merkt sich geprüfte Stellen (`--gut`, `tools/fallen_gut.txt`). `web/bauen.sh` baut nicht, solange ungeprüfte Stellen offen sind
+
+**Nicht geprüft:** echtes Handy und iPhone, Klänge mit dem Ohr
+
+## Sechster Ausbau: Werkzeugwaffe, Feinbau, Werkstatt (26.12.2026)
 **Was Ercan gesagt hat:** „damit wir etwas mehr kontrolle über das bauen und platzieren haben. Es soll unterschiedliche Waffenfunktionen geben, die z.b. ganze kuppeln bauen, wände oder ganz viele andere arten von möglichkeiten etwas zu modellieren. Für den test am anfang würde ich erstmal alle freischalten“.
 
 **Zehn Aufsätze, 41 Funktionen** (`Former.WAFFEN`, `Former.FUNK`, Maße in `Former.MASS`)
 1. Sprüher: Strang, Weg, Zaun. 2. Kuppelkanone: Kuppel, Kuppel mit Tür, Rundhaus, Zelt, Schale, Kugel. 3. Mauerwerfer: Wand, Bogenwand, Ringmauer, Zinnenmauer, Torbogen. 4. Brückenschläger: Brücke, Rampe, Treppe, Platte. 5. Turmbauer: Turm, Wendeltreppe, Säule, Pilz, Kegel. 6. Röhrenbohrer: Röhre, Rutsche, Tunnel, Graben. 7. Schneider: Tür, Fenster, Loch, Kappen. 8. Kneter (Pinsel): Glätten, Ebnen, Heben, Senken, Umfärben. 9. Greifer: Versetzen, Kopieren, Einfügen, Räder. 0. Einrichter: Möbel
-- Ablauf im Code: Zielen ergibt eine **Haltung** (`_ziele`: Ort, Größe, Richtung), daraus rechnet `_planen` Vorschau, Kosten und Aufträge. Neue Funktion = Zeile in `WAFFEN`, `FUNK`, `MASS`, ein Zweig in `_planen` (und `kosten`), Form in `Welt.form` und `Welt.rahmen`, Zeichen in `Hud._funkbild`
+- Ablauf im Code: Zielen ergibt eine **Haltung** (`_ziele`: Ort, Größe, Richtung), daraus rechnet `_planen` Vorschau, Kosten und Aufträge. Neue Funktion = Zeile in `WAFFEN`, `FUNK`, `MASS`, ein Zweig in `_planen` (und `kosten`), Form in `Welt.form` und `Welt.rahmen`, Zeichen in `tools/zeichen.gd` (danach `sh tools/zeichen.sh`)
 - `g.werkzeug("kuppel_tuer")` nimmt eine Funktion in die Hand (Geschichte und Tests). `g.form` ist der Aufsatz, `fo.wahl` die Funktion darin, `fo.mass` die eingestellten Maße
 - Schneiden und Bohren sind Aufträge mit `weg: true` (`Welt.abtrag`), Kneten ist `Welt.knete_pinsel`, ganze Bauwerke findet `Welt.ding` (zusammenhängend, höchstens etwa 19 m). Unter Bewohnern und dem Urklecks wird nichts weggenommen (`_trifft`)
 - Die Pistole sieht je Aufsatz anders aus (`Spieler.aufsatz`), beim Bauen fliegt ein Klecks zur Stelle, dort wächst die Form (`_schuss`, `warte` im Auftrag)
@@ -25,7 +39,7 @@ Zuletzt: 27.12.2026 (sechster Ausbau: die Werkzeugwaffe mit zehn Aufsätzen, Fei
 - Nebenbei gefunden: Die Kanten rollten seit Runde 1 nicht sichtbar, sie sprangen von Feld zu Feld (ein `else` hing am falschen `if`). Jetzt rollen sie
 
 **Tests:** `tests/lauf.sh fein schnell` (Auswahl, alle Regler bei allen Formen, Versetzen, Treppe, Haus und Wendeltreppe begehen), mit `390x844 --touch` alles nur über die Knöpfe. `formen schnell` baut jede Funktion einmal und vergleicht die angezeigten Kosten mit den echten
-**Nicht geprüft:** echtes Handy und iPhone, die neuen Klänge mit dem Ohr. Ein großes Bauwerk anzuvisieren kostet mit dem Greifer einmal etwa 20 ms am Rechner, am Handy also spürbar mehr
+**Nicht geprüft:** echtes Handy und iPhone, die neuen Klänge mit dem Ohr.
 **Zweite Falle in GDScript:** Ein `else` in der nächsten Zeile gehört zum inneren `if` der Zeile darüber (`if a: x; if b: y` und darunter `else:`). `tools/fallen.py` findet jetzt auch das. Außerdem: gepackte Felder (`w.S`) sind Verweise, für einen Schnappschuss `.duplicate()`
 
 ## Fünfter Ausbau: Bauwerkzeug und „Rund gegen Eckig“, Runde 1 (26.12.2026)

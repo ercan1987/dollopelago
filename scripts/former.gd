@@ -70,6 +70,8 @@ var _key := ""
 var _netze := {}
 var _ruhe := 0.0
 var _ruhe_r := Vector3.ZERO
+var _gesetzt := 0
+var _da := 1.0                    # beim Laufen tritt die Vorschau zurück, im Stehen ist sie ganz da
 var _los_ := true                 # Taste war seit dem letzten Bau oben
 
 func bau(spiel: Spiel) -> void:
@@ -213,7 +215,8 @@ func _gezogen(q: Vector3, r: Vector3, ab := .55) -> void: if q.distance_to(_erst
 func _ziehr(f: String, a: Vector3, r: Vector3) -> float:
 	if start == null: return masz(f, "r")
 	var q := _ebene(a, r, start.y); _gezogen(q, r)
-	if _zog: _setz(f, "r", snappedf(Vector2(q.x - start.x, q.z - start.z).length(), .2))
+	if _zog and _versetzt: _setz(f, "r", snappedf(_r0 + Vector2(q.x - a.x, q.z - a.z).length() - Vector2(_erst.x - a.x, _erst.z - a.z).length(), .2))
+	elif _zog: _setz(f, "r", snappedf(Vector2(q.x - start.x, q.z - start.z).length(), .2))
 	return masz(f, "r")
 func _ziehh(f: String, a: Vector3, r: Vector3) -> float:
 	if start == null: return masz(f, "h")
@@ -230,7 +233,7 @@ func _menge() -> int: return g.lager.get(g.mat, 0) if not Spiel.werk else 99999
 
 # ---------- Jedes Bild ----------
 func schritt(dt: float, a: Vector3, r: Vector3) -> void:
-	var f := form(); var ar := art(); var halt := g.spruehen; ok = true; text = ""; netz.visible = false; rahm.visible = false; g.ring(Vector3.ZERO, 0, Color.WHITE, 0)
+	var f := form(); var ar := art(); var halt := g.spruehen; _da = lerpf(_da, .3 if not halt and fest.is_empty() and last.is_empty() and Vector2(g.sp.v.x, g.sp.v.z).length() > 1.2 else 1.0, 1 - exp(-dt * 7)); ok = true; text = ""; netz.visible = false; rahm.visible = false; g.ring(Vector3.ZERO, 0, Color.WHITE, 0)
 	if fest: _feinbau(f); return
 	if not halt: _los_ = true
 	if not halt and start != null:
@@ -252,7 +255,10 @@ func _setzen(f: String, ar: int, a: Vector3, r: Vector3, halt: bool) -> void:
 	if halt and start == null and not sofort:
 		if ar == FUSS: start = g._fuss(r)
 		elif z == null or ar in [LOCH, BOHR] and g.ziel == null: ok = false; text = "Ziel auf den Boden" if not ar in [LOCH, BOHR] else "Ziel auf eine Wand oder den Boden"; return
-		else: start = _fang(f, z)
+		else:
+			start = _fang(f, z); _gefangen = start != z; _versetzt = false
+			if ar == PUNKT and not _gefangen and _halt_.has("a") and plan.has("jobs") and _halt_.a.distance_to(z) > .3: start = _halt_.a; _versetzt = true      # genau dort, wo die Vorschau stand
+			if ar == PUNKT and MASS[f].has("r"): _r0 = masz(f, "r")
 		_erst = _ebene(a, r, start.y); _erst_r = r; _neig = g.sp.neig; _zog = false; g.sp.ruck = .3; Sfx.play("plopp", -14, 1.6)
 	if halt: g.sp.ruck = maxf(g.sp.ruck, .1 + sin(g.t * 40) * .03)
 	var p := _ziele(f, ar, z, a, r)
@@ -270,10 +276,10 @@ func _fang(f: String, z: Vector3) -> Vector3:
 func _zeige(k: Dictionary, halt: bool) -> void:
 	var c := Color(Welt.FARBE[g.mat]).lightened(.12) if k.get("ok", true) else ROT; if k.has("farbe") and ok: c = k.farbe
 	if k.has("netz"):
-		netz.visible = true; netz.mesh = _netze[k.netz] if k.netz is String else k.netz; netz.global_transform = k.tf; mat.set_shader_parameter("farbe", c); mat.set_shader_parameter("stark", 1.0 if halt else .85)
+		netz.visible = true; netz.mesh = _netze[k.netz] if k.netz is String else k.netz; netz.global_transform = k.tf; mat.set_shader_parameter("farbe", c); mat.set_shader_parameter("stark", (1.0 if halt else .9) * _da)
 		for n: String in ["dehn", "ring", "bogen", "dick"]: mat.set_shader_parameter(n, k.get(n, Vector3.ZERO if n == "dehn" else 0.0))
 	if k.has("tuer"): rahm.visible = true; rahm.mesh = _nz("t:%.2f:%.2f" % [k.tuerm[0], k.tuerm[1]], _rahmen.bind(k.tuerm[0], k.tuerm[1], k.tuerm[1] <= 0)); rahm.global_transform = k.tuer
-	if k.has("kreis"): g.ring(k.kreis[0], k.kreis[1], c, .9 if halt else .7)
+	if k.has("kreis"): g.ring(k.kreis[0], k.kreis[1], c, (.9 if halt else .75) * _da)
 
 # ---------- Feinbau ----------
 func _fest_da() -> void: g.brumm(25); Sfx.play("plopp", -8, .7); g.hud.fein_t = 0.0; _los_ = false
@@ -300,8 +306,13 @@ func _los(f: String) -> void:
 		_:
 			if not plan.has("jobs"): return
 			var m: Vector3 = plan.get("mitte", _halt_.a); var warte := _schuss(m); var J: Array = plan.jobs; J[0].warte = warte; g.jobs.append_array(J); g.brumm(30)
+			if plan.get("k", 0) > 0:      # bezahlt wird genau der Preis, der dastand
+				if not Spiel.werk: g.lager[g.mat] = maxi(0, _menge() - int(plan.k))
+				for j: Dictionary in J: j.bezahlt = true
 			for e: Vector3 in plan.get("enden", []): if _magnet(e, .2) == null: enden.append(e)
 			while enden.size() > 80: enden.pop_front()
+			_gesetzt += 1
+			if _gesetzt == 3 and not fein and not g.einst.get("tipp_fein", false): g.einst.tipp_fein = true; g.hud.sage("Tipp: Mit dem Regler-Knopf stellst du es vor dem Bauen genau ein" if g.hand() else "Tipp: Mit C stellst du es vor dem Bauen genau ein")
 			if f == "turm": g._letzter_turm = {"m": plan.jobs_m, "t": plan.zur}
 	plan = {}
 ## Ein Klecks fliegt aus der Mündung zur Stelle, dort wächst die Form. Rückgabe: Flugzeit
@@ -331,6 +342,7 @@ func _ziele(f: String, ar: int, z: Variant, a: Vector3, r: Vector3) -> Dictionar
 			else:
 				p.r = _ziehr(f, a, r); if M.has("h"): p.h = masz(f, "h")
 				while p.r > M.r[1] and kosten(f, p) > _menge(): p.r -= .2; p.mehr = true
+			if not _gefangen if start != null else c == z: p.a = _platz(f, c, p.get("r", 2.7), a, r); p.um = _um; c = p.a
 			if f in RICHTUNG: p.d = _ausgang(c, p.get("r", 2.7)) + dreh
 			return p
 		LINIE: return _linie(f, z, a, r)
@@ -360,7 +372,9 @@ func _ziele(f: String, ar: int, z: Variant, a: Vector3, r: Vector3) -> Dictionar
 		DING:
 			if f == "stempel" or f == "versetzen" and last:
 				if z == null: return {}
-				return {"a": g._mitte(z, 3.6) if f == "stempel" else z, "d": g._viertel() * PI / 2 + dreh, "v": 0.0}
+				var ge: float = (last.g if last else g.vorlagen[clampi(g.vorlage_i, 1, g.vorlagen.size()) - 1].g) * Welt.V * .5; var ab := Vector2(z.x - a.x, z.z - a.z).length(); var mi: Vector3 = g._mitte(z, 3.6) if f == "stempel" else z
+				if mi == z and ab < ge and absf(z.y - g.sp.position.y) < 3: var v := Vector3(r.x, 0, r.z).normalized() * ge; mi = Vector3(a.x + v.x, _grund(a.x + v.x, a.z + v.z, z.y), a.z + v.z)      # vor den Spieler, nicht auf ihn
+				return {"a": mi, "d": g._viertel() * PI / 2 + dreh, "v": 0.0}
 			if f == "versetzen": return {"a": z, "r": 0.0} if z != null and not _ding(8, 24).is_empty() else {"nein": "Ziel auf etwas Gebautes"}
 			if z == null and start == null: return {}
 			var c: Vector3 = start if start != null else z; if start != null: _gezogen(_ebene(a, r, start.y), r, .8)
@@ -370,6 +384,19 @@ func _ziele(f: String, ar: int, z: Variant, a: Vector3, r: Vector3) -> Dictionar
 			if z == null or a.distance_to(z) > 7.5: return {}
 			return {"a": z, "d": g._md() + dreh, "v": 0.0}
 	return {}
+## Nie in den eigenen Körper bauen: Was den Spieler treffen würde, rückt vor ihn. Hohles direkt vor den Füßen entsteht um ihn herum
+var _um := false
+var _gefangen := false            # der Anfang sitzt auf einem Bewohner oder dem Urklecks
+var _versetzt := false
+var _r0 := 1.0
+func _platz(f: String, c: Vector3, r: float, a: Vector3, blick: Vector3) -> Vector3:
+	_um = false; if f == "platte": return c
+	var P := g.sp.position; var R := {"turm": 2.9, "wendel": 2.5, "saeule": r * 1.5 + .2, "kugel": r}.get(f, r + .45) as float; var d := Vector2(c.x - P.x, c.z - P.z).length(); var hohl := f in ["kuppel", "kuppel_tuer", "haus", "zelt", "ring"]
+	if absf(c.y - P.y) > 3.0 or d > R + .8: return c
+	if hohl and d < R - 1.0:
+		_um = true; if start != null and d > .2: return c
+		return Vector3(P.x, _grund(P.x, P.z, P.y), P.z)
+	var v := (Vector3(blick.x, 0, blick.z) if start == null or d < .3 else Vector3(c.x - P.x, 0, c.z - P.z)).normalized() * (R + .8); return Vector3(P.x + v.x, _grund(P.x + v.x, P.z + v.z, c.y), P.z + v.z)
 ## Antippen: ein Stück quer zum Blick. Ziehen: von hier bis dort, in 15-Grad-Schritten, mit Magnet an anderen Wandenden
 func _linie(f: String, z: Variant, a: Vector3, r: Vector3) -> Dictionary:
 	var A := Vector3.ZERO; var B := Vector3.ZERO; var rast := false; var mag := f != "graben" and f != "tor"
@@ -381,7 +408,8 @@ func _linie(f: String, z: Variant, a: Vector3, r: Vector3) -> Dictionary:
 			else: var d := q - A; d.y = 0; B = A + _raste(d) * clampf(snappedf(d.length(), .4), 1.6, 14.0)
 	if not _zog:
 		if z == null and start == null: return {}
-		var c: Vector3 = start if start != null else z; var d := _raste(Vector3(r.z, 0, -r.x)).rotated(Vector3.UP, dreh); if f == "graben": d = _raste(Vector3(r.x, 0, r.z)).rotated(Vector3.UP, dreh)
+		var c: Vector3 = start if start != null else z; var ab := Vector2(c.x - a.x, c.z - a.z).length(); if ab < 1.7 and f != "graben": c += Vector3(r.x, 0, r.z).normalized() * (1.7 - ab)
+		var d := _raste(Vector3(r.z, 0, -r.x)).rotated(Vector3.UP, dreh); if f == "graben": d = _raste(Vector3(r.x, 0, r.z)).rotated(Vector3.UP, dreh)
 		var hl := 2.4 if f == "bogenwand" else 1.6; A = c - d * hl; B = c + d * hl
 		if mag: for e: Array in [[A, 1], [B, 0]]: var m: Variant = _magnet(e[0], 1.3); if m != null: var v: Vector3 = m - e[0]; A += v; B += v; rast = true; break
 	var o := {"a": A, "b": B, "v": 0.0, "rast": rast, "y": (start if start != null else z).y}
@@ -497,6 +525,7 @@ func _planen(f: String, p: Dictionary) -> Dictionary:
 		o.k = 0; if _trifft(o.jobs[0]): o.ok = false; o.t = "Da steht jemand"
 		return o
 	if ko <= 0: o.k = 0; return o
+	if p.get("um", false): o.t += "   um dich herum"
 	if p.get("mehr", false): o.t += "   mehr %s für größer" % Welt.NAME[g.mat]
 	return _teuer(o, ko)
 func _tuer_rein(o: Dictionary, c: Vector3, d: Vector3, R: float, hoch: float, tief: float, halb := .85) -> void:
@@ -563,13 +592,20 @@ static func _wendelnetz(h: float) -> Mesh:
 # ---------- Greifer ----------
 var _dz := {}                     # das Bauwerk im Fadenkreuz
 var _dt := 0.0
+var _nl := {}                     # Hülle des Bauwerks in Arbeit
 ## Das ganze Bauwerk, auf das man zielt. Wird gemerkt, solange man darauf bleibt
 func _ding(mind: int, weit: int) -> Dictionary:
 	if g.ziel == null or g.jobs.size(): return {}
 	var q := Vector3i(((g.ziel - Welt.O) / Welt.V).round()); var s := "%s%d%d" % [Welt.O, weit, w.wandel]
+	if _dz.get("s", "") == s and _dz.has("lauf"):      # Suche läuft noch, jedes Bild ein Stück
+		if _dz.lauf.has("da_"): var v: Variant = w.ding_fertig(_dz.lauf); _dz.erase("lauf"); _dz.v = v if v != null else {}
+		elif w.ding_weiter(_dz.lauf, 2500): _dz.lauf.da_ = true
+		return _dz.v
 	if _dz.get("s", "") == s and (_dz.q == q or _dz.v.has("zellen") and _dz.v.zellen.has(q.x + q.z * Welt.N + q.y * Welt.NN)): return _dz.v
 	if _dz.get("s", "") == s and (g.t < _dt or _dz.v.has("gross") and _dz.q.distance_to(q) < 8): return _dz.v
-	_dt = g.t + .12; var v: Variant = w.ding(g.ziel, mind, weit); _dz = {"s": s, "q": q, "v": v if v != null else {}}; return _dz.v
+	_dt = g.t + .12; var e: Variant = w.ding_suche(g.ziel, mind, weit); _dz = {"s": s, "q": q, "v": {}}
+	if e != null: _dz.lauf = e; _dz.v = {"sucht": true}
+	return _dz.v
 func _dingplan(f: String, p: Dictionary, c: Vector3) -> Dictionary:
 	if f == "stempel" or f == "versetzen" and last:
 		var e: Dictionary = last if f == "versetzen" else g.vorlagen[clampi(g.vorlage_i, 1, g.vorlagen.size()) - 1]; if not e.has("netz"): e.netz = Welt.vorschau(e)
@@ -579,9 +615,16 @@ func _dingplan(f: String, p: Dictionary, c: Vector3) -> Dictionary:
 	if v.has("gross"):
 		if f == "versetzen": return {"ok": false, "t": "Das ist zu groß zum Tragen"}
 		v = {}
+	if v.has("sucht"): return {"ok": false, "t": tu, "grund": "Einen Moment", "k": 0, "farbe": GELB}
 	if v:
-		if not v.has("netz"): v.netz = Welt.vorschau(v)
-		return {"t": "%s: %s aus %s" % [tu, _m((v.g - 5) * Welt.V), Welt.NAME[v.haupt]], "ding": v, "netz": v.netz, "tf": Transform3D(Basis.IDENTITY, Welt.O + Vector3(v.ort) * Welt.V), "farbe": GELB, "dick": .07, "k": 0}
+		var o := {"t": "%s: %s aus %s" % [tu, _m((v.g - 5) * Welt.V), Welt.NAME[v.haupt]], "ding": v, "farbe": GELB, "k": 0}
+		if not v.has("netz"):      # die leuchtende Hülle kommt nach, wenn sie gerechnet ist. Text und Ring stehen sofort da
+			if _nl.is_empty() or not is_same(_nl.v, v):
+				if _nl and _nl.e.k >= 0: Welt.netz_ab(_nl.e)
+				_nl = {"v": v, "e": Welt.vorschau_langsam(v)}
+			elif Welt.netz_weiter(_nl.e, 2500): v.netz = Welt.netz_fertig(_nl.e); _nl.e.k = -1
+			o.kreis = [Welt.O + Vector3(v.ort) * Welt.V, -(v.g - 4) * Welt.V * .5]; return o
+		return {"t": o.t, "ding": v, "netz": v.netz, "tf": Transform3D(Basis.IDENTITY, Welt.O + Vector3(v.ort) * Welt.V), "farbe": GELB, "dick": .07, "k": 0}
 	return {"t": tu + ": alles im Kreis", "rad": p.r, "kreis": [c, -p.r], "farbe": GELB, "k": 0}
 func _greife() -> void:
 	var v: Dictionary = plan.get("ding", {}); if v.is_empty(): return

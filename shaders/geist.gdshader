@@ -14,8 +14,10 @@ void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 void fragment() {
+	float nah = smoothstep(0.7, 4.5, length(VERTEX));      // dicht vor den Augen fast durchsichtig, sonst steht man im Nebel
 	float r = pow(1.0 - abs(dot(normalize(NORMAL), normalize(VIEW))), 1.6);
 	float s = fract(wp.y * 1.25 - TIME * 0.35); float band = smoothstep(0.0, 0.08, s) * smoothstep(0.30, 0.20, s);
 	ALBEDO = mix(farbe.rgb, vec3(1.0), clamp(r * 0.65 + band * 0.18, 0.0, 1.0));
-	ALPHA = clamp((0.42 + r * 0.55 + band * 0.14) * stark, 0.0, 0.92);
+	float hinten = FRONT_FACING ? 1.0 : 0.45;
+	ALPHA = clamp((mix(0.05, 0.40, nah) + r * mix(0.16, 0.55, nah) + band * mix(0.05, 0.15, nah)) * stark * hinten, 0.0, 0.92);
 }

@@ -16,7 +16,7 @@ void vertex() {
 	p += normalize(weg + 0.001) * smoothstep(1.1, 0.2, l) * hoch; p.y -= smoothstep(1.0, 0.1, l) * hoch * 0.6;
 	VERTEX = (VIEW_MATRIX * vec4(p, 1.0)).xyz; NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 	vec3 c = COLOR.rgb; c *= mix(1.0, 0.80, smoothstep(0.62, 0.92, dot(c, vec3(0.3334)))); float s = clamp(hoch * 2.6, 0.0, 1.0); f = COLOR.a < 0.45 ? vec3(1.0, 0.77, 0.25) : bl > 0.5 ? INSTANCE_CUSTOM.rgb : mix(c * 0.90, min(c * 1.22 + vec3(0.07, 0.06, 0.0), vec3(1.0)), s);
-	if (zielf.a > 0.0) { vec3 zd = o - ziel.xyz; float l = (ziel.w < 0.0 ? length(zd.xz) + step(7.0, abs(zd.y)) * 99.0 : length(zd)) - abs(ziel.w); f = mix(f, zielf.rgb, zielf.a * smoothstep(0.12, -0.05, l) * 0.55); }
+	if (zielf.a > 0.0) { vec3 zd = o - ziel.xyz; float l = (ziel.w < 0.0 ? length(zd.xz) + step(7.0, abs(zd.y)) * 99.0 : length(zd)) - abs(ziel.w); f = mix(f, zielf.rgb, zielf.a * smoothstep(0.12, -0.05, l) * 0.32); }
 }
 void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);

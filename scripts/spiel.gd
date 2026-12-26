@@ -224,7 +224,7 @@ func _lade() -> void:
 	wild.laden(c.get_value("s", "wild", {})); au.wege = c.get_value("s", "wege", {}); de.geplatzt = c.get_value("s", "blasen", 0)
 	fo.enden.assign(c.get_value("s", "enden", []))
 	if c.get_value("s", "waffen", 0) == 1: fo.wahl = c.get_value("s", "wahl", {}); fo.mass = c.get_value("s", "mass", {}); fo.fein = c.get_value("s", "fein", false)
-	else: form = 0      # vor dem 27.12.2026 gab es zehn einzelne Formen statt der Aufsätze
+	else: form = 0      # vor dem 26.12.2026 gab es zehn einzelne Formen statt der Aufsätze
 	for v: Dictionary in c.get_value("s", "vorlagen", []): vorlagen.append(_aus(v))
 	for e: Array in c.get_value("s", "eigene", []): flitzer_neu(_aus(e[0]), e[1], e[2])
 	var re: Array = c.get_value("s", "rennen", [{}, 0]); rennen.best = re[0]; rennen.siege = re[1]; au.stoffe = c.get_value("s", "wagen", {})
@@ -423,7 +423,7 @@ func _baue() -> void:
 			for d: Dictionary in de.dinge: if d.weg <= 0 and Geometry3D.get_closest_point_to_segment(d.p, j.pflanzen[0], j.pflanzen[1]).distance_to(d.p) < 1.7: d.weg = 200.0; d.k = 0.0; de.setze(d)
 			for i in 9: de.maehe((j.pflanzen[0] as Vector3).lerp(j.pflanzen[1], i / 8.0), 1.6)
 			j.erase("pflanzen")
-		var n := w.auftrag(j.f, j.a, j.b, j.r, j.h, j.m, j.y, j.y); gebaut += n; if not werk: lager[j.m] = maxi(0, lager.get(j.m, 0) - ceili(n * .6))
+		var n := w.auftrag(j.f, j.a, j.b, j.r, j.h, j.m, j.y, j.y); gebaut += n; if not werk and not j.has("bezahlt"): lager[j.m] = maxi(0, lager.get(j.m, 0) - ceili(n * .6))
 		if j.f == "kuppel" and n > 0: for i in 3: var a := randf() * TAU; var q := sqrt(maxf(0, j.h * j.h - pow(j.y - j.a.y, 2))) * Welt.V; funke(Welt.O + j.a * Welt.V + Vector3(cos(a) * q, (j.y - j.a.y) * Welt.V, sin(a) * q), Vector3(cos(a), 1.5, sin(a)), j.m, .5)
 		if n > 0 and Welt.kann(j.m, Welt.LEUCHT) and not licht_p.any(func(q: Vector3) -> bool: return q.distance_to(j.p) < 2.5): licht_p.append(j.p + Vector3(0, .8, 0))
 		if j.y == int(j.a.y): de.maehe(j.p, j.h * Welt.V if j.f in ["kuppel", "platte"] else (j.b.x - j.a.x) * Welt.V if j.f in ["haus", "zelt", "kegel"] else 2.8 if j.f in ["turm", "wendel"] else 1.4 if j.f == "roehre" else 1.0)

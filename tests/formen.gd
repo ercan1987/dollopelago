@@ -13,7 +13,8 @@ const M := [Welt.GUMMI, Welt.KERAMIK, Welt.BETON, Welt.MOOS, Welt.HONIG, Welt.TU
 func _ready() -> void:
 	var nur := ""; for x: String in OS.get_cmdline_user_args(): if x.begins_with("--nur="): nur = x.substr(6)
 	for x: String in OS.get_cmdline_user_args(): if x.begins_with("--ohne="): ohne = x.substr(7)
-	RenderingServer.render_loop_enabled = false; get_window().size = Vector2i(1280, 720); g = load("res://scenes/main.tscn").instantiate(); add_child(g); for i in 60: await get_tree().process_frame
+	RenderingServer.render_loop_enabled = false; get_window().size = Vector2i(1280, 720); for x: String in OS.get_cmdline_user_args(): if x.split("x").size() == 2 and x.split("x")[0].is_valid_int(): get_window().size = Vector2i(int(x.split("x")[0]), int(x.split("x")[1]))
+	g = load("res://scenes/main.tscn").instantiate(); add_child(g); for i in 60: await get_tree().process_frame
 	g.los(); g.formen_frei = 10; g.auftrag = 19; g.nacht_.kennt = true; g.einst.friedlich = true; g.hud.neu_t = 9; for e: Dictionary in g.de.dinge: if absf(e.p.x + 5) < 13 and absf(e.p.z - 4) < 10: e.weg = 999.0; e.k = 0.0; g.de.setze(e)
 	g.nacht_.visible = "--klecks" in OS.get_cmdline_user_args(); var nr := 0; var f_ := 0
 	for f: String in Former.FUNK:

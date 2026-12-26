@@ -20,7 +20,7 @@ const _BODEN := {SCHNEE: ["Schnee", "eef4fb", 0.35, SAND], EIS: ["Eis", "9fdcf2"
 ## Was beim Aufsaugen im Tank landet
 static var ROHVON := {GRAS: LEHM, ASCHE: SAND, BASALT: STEIN, MOOR: LEHM, ZUCKER: SAND, PILZROT: LEHM, PILZHELL: SAND}
 ## Oberfläche für den Shader: 0 Erde, 1 Gras, 2 glatt, 3 gebaut, 4 Regenbogen, 5 Turbolack
-static var ART: Array = [0.0, 0.0, 0.0, 0.0, 1.0, 3.0, 2.0, 3.0, 3.0, 2.0, 2.0, 3.0, 2.0, 5.0, 3.0, 4.0, 0.0, 0.0, 1.0, 1.0, 2.0, 3.0]
+static var ART: Array = [0.0, 0.0, 0.0, 0.0, 1.0, 3.0, 2.0, 3.0, 3.0, 2.0, 2.0, 3.0, 2.0, -1.0, 3.0, 4.0, 0.0, 0.0, 1.0, 1.0, 2.0, 3.0]
 static var GLUEHT: Array = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.25, 0.0, 0.45, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 static var NAME: Array = _NAME.duplicate()
 static var FARBE: Array = _FARBE.duplicate()
@@ -42,7 +42,7 @@ static func _stoffe() -> PackedInt32Array:
 		e[m] = b; _aus[b] = m; TEILE[m] = c; GEB[m] = 1; KLAR[m] = 1 if GLAS in c else 0; if i < 11: continue
 		var f := Color(0, 0, 0); for g: int in c: f += Color(_FARBE[g]) / c.size()
 		f.a = 1; f.s = minf(1, f.s * 1.3 + .04); FARBE[m] = f.to_html(false); GLUEHT[m] = .55 if LEUCHT in c else .2 if REGEN in c else 0.0
-		ART[m] = 3.72 if REGEN in c else 4.7 if TURBO in c else 2.0 if KERAMIK in c or SEIFE in c or HONIG in c else 3.0; var n := ""; var o := 0
+		ART[m] = 3.72 if REGEN in c else -0.6 if TURBO in c else 2.0 if KERAMIK in c or SEIFE in c or HONIG in c else 3.0; var n := ""; var o := 0
 		for x: Array in ENDE: if x[0] in c: o = x[0]; n = x[1]; break
 		var v := ""; for g: int in c: if g != o: v += ("-" if v else "") + str(VOR[g])
 		NAME[m] = v + n
@@ -156,30 +156,48 @@ func netz_lose(v: Dictionary) -> ArrayMesh:
 	return vorschau(v, _lose)
 ## Netz einer Vorlage für die Vorschau, Ursprung in der Mitte unten
 static func vorschau(v: Dictionary, farbig: Array = []) -> ArrayMesh:
-	if not _probe: _probe = Welt.new(); _probe.S.resize(NN * NY); _probe.S.fill(255); _probe.M.resize(NN * NY)
-	var u := _probe; var g: int = v.g; var h: int = v.h; var co := PackedColorArray(); var uv := PackedVector2Array(); var gx := PackedInt32Array()
-	for y in mini(h, NY - 12):
+	if not _probe: _probe = _neue_probe()
+	var e := _netz_an(v, _probe); while not netz_weiter(e, 1000000): pass
+	return netz_fertig(e, farbig)
+## Dasselbe über mehrere Bilder verteilt: vorschau_langsam, netz_weiter bis true, netz_fertig. Immer nur eines auf einmal
+static var _probe2: Welt = null
+static func vorschau_langsam(v: Dictionary) -> Dictionary: _probe2 = _neue_probe() if not _probe2 else _probe2; return _netz_an(v, _probe2)
+static func _neue_probe() -> Welt: var u := Welt.new(); u.S.resize(NN * NY); u.S.fill(255); u.M.resize(NN * NY); return u
+static func _netz_an(v: Dictionary, u: Welt) -> Dictionary:
+	var g: int = v.g; var h: int = mini(v.h, NY - 12)
+	for y in h:
 		for z in g:
 			for x in g:
 				var j := x + z * g + y * g * g; var i := x + 8 + (z + 8) * N + (y + 8) * NN; u.S[i] = v.s[j]; u.M[i] = v.m[j]
-	var o := Vector3(8 + g / 2, 9, 8 + g / 2) * V + O; var ve := PackedVector3Array(); var no := PackedVector3Array(); var ix := PackedInt32Array()
-	for by in (mini(h, NY - 12) + 8) / 8 + 1:
-		for bz in (g + 8) / 8 + 1:
-			for bx in (g + 8) / 8 + 1:
-				var t: Variant = u._teilnetz(bx, by, bz); if t == null: continue
-				var k := ve.size()
-				for p: Vector3 in t[0]: ve.append(p - o)
-				no.append_array(t[1]); co.append_array(t[2]); uv.append_array(t[3])
-				for q: int in t[4]: ix.append(q + k)
-				for q: int in t[5]: gx.append(q + k)
-	for y in mini(h, NY - 12):
+	return {"u": u, "g": g, "h": h, "k": 0, "ve": PackedVector3Array(), "no": PackedVector3Array(), "co": PackedColorArray(), "uv": PackedVector2Array(), "ix": PackedInt32Array(), "gx": PackedInt32Array()}
+static func netz_weiter(e: Dictionary, us: int) -> bool:
+	var t0 := Time.get_ticks_usec(); var u: Welt = e.u; var g: int = e.g; var h: int = e.h; var o := Vector3(8 + g / 2, 9, 8 + g / 2) * V + O; var bg := (g + 8) / 8 + 1; var ges := ((h + 8) / 8 + 1) * bg * bg; var ve: PackedVector3Array = e.ve; var no: PackedVector3Array = e.no; var co: PackedColorArray = e.co; var uv: PackedVector2Array = e.uv; var ix: PackedInt32Array = e.ix; var gx: PackedInt32Array = e.gx
+	while e.k < ges:
+		var b: int = e.k; e.k += 1; var t: Variant = u._teilnetz(b % bg, b / (bg * bg), (b / bg) % bg)
+		if t != null:
+			var k := ve.size()
+			for p: Vector3 in t[0]: ve.append(p - o)
+			no.append_array(t[1]); co.append_array(t[2]); uv.append_array(t[3])
+			for q: int in t[4]: ix.append(q + k)
+			for q: int in t[5]: gx.append(q + k)
+		if Time.get_ticks_usec() - t0 > us: break
+	e.ve = ve; e.no = no; e.co = co; e.uv = uv; e.ix = ix; e.gx = gx
+	if e.k < ges: return false
+	netz_ab(e); return true
+## Probewelt wieder leeren, auch wenn das Netz nicht fertig wurde
+static func netz_ab(e: Dictionary) -> void:
+	var u: Welt = e.u; var g: int = e.g
+	for y in e.h:
 		for z in g:
 			for x in g: u.S[x + 8 + (z + 8) * N + (y + 8) * NN] = 255
-	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = ve; a[Mesh.ARRAY_NORMAL] = no; var m := ArrayMesh.new()
+static func netz_fertig(e: Dictionary, farbig: Array = []) -> ArrayMesh:
+	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = e.ve; a[Mesh.ARRAY_NORMAL] = e.no; var m := ArrayMesh.new(); var ix: PackedInt32Array = e.ix; var gx: PackedInt32Array = e.gx
 	if farbig.is_empty(): ix.append_array(gx); gx.clear()
-	else: a[Mesh.ARRAY_COLOR] = co; a[Mesh.ARRAY_TEX_UV] = uv
-	for e: Array in [[ix, 0], [gx, 1]]:
-		if e[0].size(): a[Mesh.ARRAY_INDEX] = e[0]; m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); if farbig: m.surface_set_material(m.get_surface_count() - 1, farbig[e[1]])
+	else: a[Mesh.ARRAY_COLOR] = e.co; a[Mesh.ARRAY_TEX_UV] = e.uv
+	for q: Array in [[ix, 0], [gx, 1]]:
+		if q[0].size():
+			a[Mesh.ARRAY_INDEX] = q[0]; m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+			if farbig: m.surface_set_material(m.get_surface_count() - 1, farbig[q[1]])
 	return m
 func _gebaut(i: int) -> bool: return S[i] < 128 and GEB[M[i]]
 ## Vorlage aufstellen, um Viertel gedreht. tausch: Material -> Material
@@ -542,21 +560,32 @@ func _duenn(i: int) -> bool:
 func _von_hand(i: int) -> bool: return S[i] < 128 and (GEB[M[i]] == 1 or M[i] > 0 and M[i] < 4 and not _natur(i % N, i / NN, (i / N) % N, M[i]))
 ## Das ganze gebaute Ding, zu dem die Stelle p gehört, als Vorlage. null: nichts Gebautes. Zu groß: {"gross": true}
 func ding(p: Vector3, mind := 8, weit := 24) -> Variant:
+	var e: Variant = ding_suche(p, mind, weit); if e == null: return null
+	while not ding_weiter(e, 1000000): pass
+	return ding_fertig(e)
+## Dasselbe über mehrere Bilder verteilt, damit es am Handy nicht hakt: suchen, weiter bis true, fertig
+func ding_suche(p: Vector3, mind := 8, weit := 24) -> Variant:
 	var c := Vector3i(((p - O) / V).round()); var start := -1; var bd := 99.0
 	for y in range(-2, 3): for z in range(-2, 3): for x in range(-2, 3):
 		var q := c + Vector3i(x, y, z); if q.x < 3 or q.z < 3 or q.y < 3 or q.x > N - 4 or q.z > N - 4 or q.y > NY - 5: continue
 		var i := q.x + q.z * N + q.y * NN; var d := Vector3(x, y, z).length_squared(); if d < bd and _von_hand(i): bd = d; start = i
 	if start < 0: return null
-	var da := {start: true}; var L := PackedInt32Array([start]); var k := 0; var lo := Vector3i(999, 999, 999); var hi := Vector3i.ZERO; var rand := {}; var zahl := {}
+	return {"da": {start: true}, "L": PackedInt32Array([start]), "k": 0, "lo": Vector3i(999, 999, 999), "hi": Vector3i.ZERO, "rand": {}, "zahl": {}, "mind": mind, "weit": weit, "gross": false}
+func ding_weiter(e: Dictionary, us: int) -> bool:
+	var t := Time.get_ticks_usec(); var da: Dictionary = e.da; var L: PackedInt32Array = e.L; var k: int = e.k; var lo: Vector3i = e.lo; var hi: Vector3i = e.hi; var rand: Dictionary = e.rand; var zahl: Dictionary = e.zahl; var weit: int = e.weit
 	while k < L.size():
+		if k % 64 == 0 and Time.get_ticks_usec() - t > us: e.L = L; e.k = k; e.lo = lo; e.hi = hi; return false
 		var i := L[k]; k += 1; var x := i % N; var z := (i / N) % N; var y := i / NN; lo = Vector3i(mini(lo.x, x), mini(lo.y, y), mini(lo.z, z)); hi = Vector3i(maxi(hi.x, x), maxi(hi.y, y), maxi(hi.z, z)); zahl[M[i]] = zahl.get(M[i], 0) + 1
-		if hi.x - lo.x > weit * 2 or hi.z - lo.z > weit * 2 or L.size() > 13000: return {"gross": true}
+		if hi.x - lo.x > weit * 2 or hi.z - lo.z > weit * 2 or L.size() > 13000: e.gross = true; return true
 		if x < 3 or z < 3 or y < 3 or x > N - 4 or z > N - 4 or y > NY - 5: continue
 		for j: int in [i - 1, i + 1, i - N, i + N, i - NN, i + NN]:
 			if da.has(j): continue
 			if S[j] > 127: rand[j] = true; continue
 			if _von_hand(j): da[j] = true; L.append(j)
-	if L.size() < mind: return null
+	e.L = L; e.lo = lo; e.hi = hi; return true
+func ding_fertig(q_: Dictionary) -> Variant:
+	if q_.gross: return {"gross": true}
+	var L: PackedInt32Array = q_.L; var lo: Vector3i = q_.lo; var hi: Vector3i = q_.hi; var rand: Dictionary = q_.rand; var zahl: Dictionary = q_.zahl; var da: Dictionary = q_.da; if L.size() < q_.mind: return null
 	var mx := (lo.x + hi.x) / 2; var mz := (lo.z + hi.z) / 2; var ha := maxi(maxi(hi.x - mx, mx - lo.x), maxi(hi.z - mz, mz - lo.z)) + 2; var g := ha * 2 + 1; var h := hi.y - lo.y + 3; var s2 := PackedByteArray(); s2.resize(g * g * h); s2.fill(255); var m2 := PackedByteArray(); m2.resize(s2.size())
 	for e: Array in [L, rand.keys()]: for i: int in e: var x := i % N - mx + ha; var z := (i / N) % N - mz + ha; var y := i / NN - lo.y + 1; var j := x + z * g + y * g * g; s2[j] = S[i]; m2[j] = M[i]
 	return {"g": g, "h": h, "s": s2, "m": m2, "n": zahl, "haupt": zahl.keys().reduce(func(o: int, q: int) -> int: return q if zahl[q] > zahl[o] else o, zahl.keys()[0]), "ort": Vector3i(mx, lo.y, mz), "zellen": da.merged(rand)}
@@ -808,19 +837,25 @@ func _teilnetz(bx: int, by: int, bz: int) -> Variant:
 				q /= k
 				var s0: int = s[j]; var s1: int = s[j + 1]; var s2: int = s[j + N]; var s3: int = s[j + N + 1]; var s4: int = s[j + NN]; var s5: int = s[j + NN + 1]; var s6: int = s[j + NN + N]; var s7: int = s[j + NN + N + 1]
 				var qx := q.x; var qy := q.y; var qz := q.z; var px := 1 - qx; var py := 1 - qy; var pz := 1 - qz
-				var no := Vector3(((s1 - s0) * pz + (s3 - s2) * qz) * py + ((s5 - s4) * pz + (s7 - s6) * qz) * qy, ((s4 - s0) * pz + (s6 - s2) * qz) * px + ((s5 - s1) * pz + (s7 - s3) * qz) * qx, ((s2 - s0) * py + (s6 - s4) * qy) * px + ((s3 - s1) * py + (s7 - s5) * qy) * qx).normalized()
-				var f := Vector3.ZERO; var g := 0; var gl := 0.0; var ar := 0.0
+				var gr := Vector3(((s1 - s0) * pz + (s3 - s2) * qz) * py + ((s5 - s4) * pz + (s7 - s6) * qz) * qy, ((s4 - s0) * pz + (s6 - s2) * qz) * px + ((s5 - s1) * pz + (s7 - s3) * qz) * qx, ((s2 - s0) * py + (s6 - s4) * qy) * px + ((s3 - s1) * py + (s7 - s5) * qy) * qx)
+				# Der Mittelwert der Kanten liegt neben der wahren Fläche, das gab Knicke in geraden Wänden. Ein Schritt am Gefälle entlang setzt den Punkt genau darauf
+				var gg := gr.length_squared(); if gg > 60: q = (q - gr * (((((s0 * px + s1 * qx) * pz + (s2 * px + s3 * qx) * qz) * py + ((s4 * px + s5 * qx) * pz + (s6 * px + s7 * qx) * qz) * qy) - 128.0) / gg)).clamp(Vector3.ZERO, Vector3.ONE)
+				var no := gr.normalized()
+				var f := Vector3.ZERO; var g := 0.0; var gl := 0.0; var ar := 0.0
 				for e in 8:
 					if (m >> e) & 1:
-						var w: int = M[j + CO[e]]; g += 1; gl += GLUEHT[w]; ar += ART[w]
+						var w: int = M[j + CO[e]]; var ge := 5.0 if GEB[w] else 1.0; g += ge; gl += GLUEHT[w] * ge; ar += ART[w] * ge      # Gebautes setzt sich durch, so bleibt sein Rand sauber
 						if w > 21 and w < 242:      # verknetete Stoffe: die Farben ziehen sich wie Marmor hindurch
 							var C: Array = TEILE[w]; var ax := x + ecke.x * 32; var az := z + ecke.y * 32; var mt := (.5 + .5 * sin(ax * .55 + sin(az * .5 + y * .45) * 1.7 + y * .5)) * (C.size() - 1); var mi := mini(int(mt), C.size() - 2)
-							f += PAL[C[mi]].lerp(PAL[C[mi + 1]], smoothstep(.2, .8, mt - mi))
-						else: f += PAL[w]
+							f += PAL[C[mi]].lerp(PAL[C[mi + 1]], smoothstep(.2, .8, mt - mi)) * ge
+						else: f += PAL[w] * ge
 				f /= g
 				# Nischen dunkler: Abstand zweieinhalb Zellen vor der Fläche
 				var h := q + Vector3(x, y, z); var r := h + no * 2.6 + Vector3(0, .8, 0); var ao := 1.0
-				if r.x > 1 and r.z > 1 and r.y > 1 and r.x < N - 2 and r.z < N - 2 and r.y < NY - 2: var rx := int(r.x + .5); var ry := int(r.y + .5); var rz := int(r.z + .5); ao = clampf((s[rx + rz * N + ry * NN] - 128) / clampf(((rx - h.x) * no.x + (ry - h.y) * no.y + (rz - h.z) * no.z) * K, 40, 118), 0, 1)      # gemessen am wirklichen Abstand der Zelle, sonst gibt es Streifen
+				if r.x > 1 and r.z > 1 and r.y > 1 and r.x < N - 2 and r.z < N - 2 and r.y < NY - 2:      # zwischen den acht Nachbarn gemittelt, sonst gibt es Streifen
+					var rx := int(r.x); var ry := int(r.y); var rz := int(r.z); var ri := rx + rz * N + ry * NN; var tx := r.x - rx; var ty := r.y - ry; var tz := r.z - rz
+					var u0 := lerpf(lerpf(s[ri], s[ri + 1], tx), lerpf(s[ri + N], s[ri + N + 1], tx), tz); ri += NN; var u1 := lerpf(lerpf(s[ri], s[ri + 1], tx), lerpf(s[ri + N], s[ri + N + 1], tx), tz)
+					ao = clampf((lerpf(u0, u1, ty) - 128) / clampf((2.6 + .8 * no.y) * K, 40, 118), 0, 1)
 				id[x - x0 + (z - z0) * 9 + (y - y0) * 81] = v.size(); v.append(o0 + h * V); n.append(no); c.append(Color(f.x, f.y, f.z, ao)); u.append(Vector2(gl / g, ar / g))
 				if x > x0 and y > y0 and z > z0: zelle.append(x - x0 + (z - z0) * 9 + (y - y0) * 81); maske.append(m); zelle.append(j)
 	if v.is_empty(): return null
@@ -834,6 +869,8 @@ func _teilnetz(bx: int, by: int, bz: int) -> Variant:
 			var p := id[l]; var q := id[l - d1]; var r := id[l - d1 - d2]; var t := id[l - d2]
 			if p < 0 or q < 0 or r < 0 or t < 0: continue
 			var st: int = M[j] if f0 else M[j + (1 if a == 0 else NN if a == 1 else N)]
+			# Das Viereck wird dort geteilt, wo sich die Fläche am wenigsten knickt: entlang einer Mauerkrone, nicht quer durch sie
+			if n[q].dot(n[t]) > n[p].dot(n[r]) + .002: var p0 := p; p = q; q = r; r = t; t = p0
 			if KLAR[st]: gx.append_array([p, r, q, p, t, r] if f0 else [p, q, r, p, r, t])
 			elif f0: ix.append_array([p, r, q, p, t, r])
 			else: ix.append_array([p, q, r, p, r, t])

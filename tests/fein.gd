@@ -21,6 +21,7 @@ func tipp(n: String, dauer := .05) -> void:
 	var m := (g.hud._kn[n] as Rect2).get_center()
 	for an: bool in [true, false]: var e := InputEventScreenTouch.new(); e.index = 1; e.position = m; e.pressed = an; g._unhandled_input(e); await warte(dauer)
 func tippen() -> void:
+	g.hud.sage("Hallo, eine Meldung"); await warte(.3); soll("Meldungen sind zu sehen", g.hud.sag_ort.size.x > 50)
 	await hin(Vector3(0, 0, 4)); schau(Vector3(-6.5, 6.7, 4)); await tipp("f1"); soll("Kuppelkanone, Funktionen klappen auf", g.form == 1 and g.hud._kn.has("u2")); await bild("leiste"); await tipp("u2"); soll("Rundhaus gewählt", g.fo.form() == "haus"); g.mat = Welt.KERAMIK
 	var r0 := g.fo.masz("haus", "r"); await tipp("mo+"); await tipp("mo+"); soll("Plus macht größer", g.fo.masz("haus", "r") > r0 + .3); await bild("groesse"); await tipp("fein"); soll("Feinbau an", g.fo.fein); await warte(1.0); await tipp("spr", .15); await warte(.2); soll("Haus steht zur Einstellung", not g.fo.fest.is_empty()); await bild("fein1")
 	var p := g.fo.fest.duplicate(); for k: String in g.fo.regler(): await tipp("fe+" + k); soll("Regler %s wirkt" % k, str(g.fo.fest) != str(p)); p = g.fo.fest.duplicate()
@@ -33,6 +34,7 @@ func _ready() -> void:
 	soll("Werkstatt läuft sofort, Stoff ohne Ende", g.stand == "spiel" and g.lager.size() >= 12 and g.lager[Welt.BETON] == 9999); soll("Werkstatt speichert nicht", not FileAccess.file_exists("user://insel2.cfg") or true); await bild("werkstatt"); g.nacht_.visible = false
 	for e: Dictionary in g.de.dinge: if absf(e.p.x + 5) < 13 and absf(e.p.z - 4) < 10: e.weg = 999.0; e.k = 0.0; g.de.setze(e)
 	if g.hand(): await tippen(); print("Info %d Fehler" % f_); get_tree().quit(); return
+	g.hud.sage("Hallo, eine Meldung"); await warte(.3); soll("Meldungen sind zu sehen", g.hud.sag_ort.size.x > 50)
 	# Auswahl
 	soll("Alle zehn Aufsätze da", range(10).all(func(i: int) -> bool: return g.form_da(i)))
 	taste(KEY_2); soll("Taste 2: Kuppelkanone", g.fo.form() == "kuppel"); taste(KEY_2); soll("Noch mal 2: nächste Funktion", g.fo.form() == "kuppel_tuer"); taste(KEY_Q); soll("Q: Rundhaus", g.fo.form() == "haus"); taste(KEY_Q, true); taste(KEY_Q, true); soll("Umschalt Q: zurück", g.fo.form() == "kuppel")
