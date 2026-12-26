@@ -8,9 +8,9 @@ func _ready() -> void:
 		print("Info %s: Aufrufe %d, Dreiecke %d, Bildaufbau %.1f ms" % [e[0], Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME), RenderingServer.viewport_get_measured_render_time_cpu(get_viewport().get_viewport_rid())])
 		g.hud.visible = false; for i in 4: await get_tree().process_frame
 		print("Info   ohne Anzeige: %d / %d" % [Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)])
-		for h in g.de.halme: h.visible = false
+		g.de.gras.visible = false
 		for i in 4: await get_tree().process_frame
 		print("Info   ohne Gras: %d" % Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)); g.de.visible = false; for i in 4: await get_tree().process_frame
 		print("Info   ohne Pflanzen und Figuren am Boden: %d" % Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)); g.hud.visible = true; g.de.visible = true
-		for h in g.de.halme: h.visible = true
+		g.de.gras.visible = true
 	get_tree().quit()

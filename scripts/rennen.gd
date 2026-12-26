@@ -57,7 +57,7 @@ func _ziel(p: Vector3) -> void:
 	g.sich = 99
 ## Kiris Strecke: bis zu sieben Tore rund um die Hauptinsel, Kiri fährt gemütlich vor
 func strecke() -> void:
-	if tore().size() >= 2: return
+	if tore().size() >= 2 or not Welt.drin(Vector3.ZERO, 30): return
 	var L: Array[Vector3] = []
 	for m: Vector2 in [Vector2(8, 8), Vector2(-1, 13), Vector2(-9.5, 9), Vector2(-14.5, 2), Vector2(-1.5, .8), Vector2(8.5, -.8), Vector2(6, -6.5)]:
 		for k in 37:      # freie Stelle in der Nähe, falls dort schon gebaut wurde

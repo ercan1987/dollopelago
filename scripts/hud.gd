@@ -27,7 +27,7 @@ func _ready() -> void: set_anchors_and_offsets_preset(PRESET_FULL_RECT); mouse_f
 func sage(s: String) -> void: _sag = s; _sag_t = 3.4
 func plus(a: String) -> void: _plus.append([a, 0.0]); sage({"pilz": "Leuchtpilz!", "saft": "Blubberbeere!", "glut": "Glutstein! Heiß!", "honig": "Honig!", "watte": "Wolkenwatte! Määh!"}[a] + " Ab damit in den Mischer")
 func _process(dt: float) -> void:
-	_sag_t -= dt; neu_t += dt; blitz = maxf(0, blitz - dt * 1.4); neu_form -= dt; _pok_t -= dt; _bild += 1
+	_sag_t -= dt; neu_t += dt; blitz = maxf(0, blitz - dt * 1.4); neu_form -= dt; _pok_t -= dt; _fu_t -= dt; vorhang = maxf(0, vorhang - dt * 1.6); _bild += 1
 	if _bild % 2 == 0 or g._lupe > .024: queue_redraw()      # 30 Bilder je Sekunde reichen der Anzeige
 func gr() -> float: return 1.22 if g.einst.gross else 1.0
 func mehr() -> float: return (gr() - 1.0) * 190.0
@@ -93,8 +93,10 @@ func _draw() -> void:
 		var y := a.position.y + (_kart + 40 if hoch else 40.0); var cx := size.x / 2 if hoch else (a.position.x + 10 + minf(a.size.x - 76, 470) + a.end.x - 56) / 2; var u := g.rennen.uhr(g.rennen.zeit); var t2 := "Tor %d von %d" % [g.rennen.i + 1, g.rennen.tore().size()] + ("   Bestzeit " + g.rennen.uhr(g.rennen.best.zeit) if g.rennen.hier() else "")
 		for e: Array in [[fett, u, 30, 9, GELB, 0.0], [text, t2, 14, 6, HELL, 20.0]]: rand(e[0], Vector2(cx - 150, y + e[5]), e[1], HORIZONTAL_ALIGNMENT_CENTER, 300, e[2], e[3], TIN); tx(e[0], Vector2(cx - 150, y + e[5]), e[1], e[2], e[4], HORIZONTAL_ALIGNMENT_CENTER, 300)
 	_texte_raus()
-	if _pok_t > 0: var k := minf(1, (4 - _pok_t) * 4) * minf(1, _pok_t * 3); var b := breit(fett, _pok, 22) + 90; var p := Vector2(size.x / 2 - b / 2, size.y * .22 - (1 - k) * 60); kasten(Rect2(p + Vector2(0, 4), Vector2(b, 56)), Color(TIN, k), 28); kasten(Rect2(p, Vector2(b, 56)), Color(GELB, k), 28); _stern(p + Vector2(32, 28), 15, Color(HELL, k)); tx(text, p + Vector2(58, 21), "Erfolg", 13, Color(TIN, k * .7)); tx(fett, p + Vector2(58, 43), _pok, 22, Color(TIN, k))
-	_texte_raus(); _meldung(a, hoch); _texte_raus()
+	if _pok_t > 0 and (g.wild.titel_t > 0 or _fu_t > 0): _pok_t = 4.0      # erst der Inselname, dann der Erfolg
+	elif _pok_t > 0: var k := minf(1, (4 - _pok_t) * 4) * minf(1, _pok_t * 3); var b := breit(fett, _pok, 22) + 90; var p := Vector2(size.x / 2 - b / 2, size.y * .22 - (1 - k) * 60); kasten(Rect2(p + Vector2(0, 4), Vector2(b, 56)), Color(TIN, k), 28); kasten(Rect2(p, Vector2(b, 56)), Color(GELB, k), 28); _stern(p + Vector2(32, 28), 15, Color(HELL, k)); tx(text, p + Vector2(58, 21), "Erfolg", 13, Color(TIN, k * .7)); tx(fett, p + Vector2(58, 43), _pok, 22, Color(TIN, k))
+	_texte_raus(); _fund(a); _inselname(a, hoch); _texte_raus(); _meldung(a, hoch); _texte_raus()
+	if vorhang > 0: draw_rect(Rect2(Vector2.ZERO, size), Color(HELL, minf(1, vorhang))); tx(fett, Vector2(0, size.y / 2), "Gute Reise!", 34, Color(KOR, minf(1, vorhang)), HORIZONTAL_ALIGNMENT_CENTER, size.x); _texte_raus()
 	if blitz > 0: draw_rect(Rect2(Vector2.ZERO, size), Color(1, .95, .85, blitz))
 func _meldung(a: Rect2, hoch: bool) -> void:
 	if _sag_t <= 0: return
@@ -152,10 +154,12 @@ func _blase(p: Vector2, r: float, c: Color, an := false) -> void:
 	kreis(p, r + 2, TIN); kreis(p, r, c); kreis(p + Vector2(-r * .33, -r * .38), r * .22, Color(1, 1, 1, .55))
 func _vorrat(a: Rect2, hoch: bool) -> void:
 	var L := g.vorrat(); if L.is_empty(): return
-	var hand := g.hand(); var n := L.size(); var s := minf(50.0 if not hand else 46.0, (a.size.x - 30 if hoch or not hand else a.size.x - 420 - (gr() - 1) * 520) / n); var rr := minf(17.0, s * .42); var x0 := size.x / 2 - (n - 1) * s / 2; var y := a.end.y - 40
+	var hand := g.hand(); var mx := 8 if hoch or hand else 12
+	if L.size() > mx: var i0 := clampi(L.find(g.mat) - mx / 2, 0, L.size() - mx); L = L.slice(i0, i0 + mx)      # nur die Nachbarn des gewählten Stoffs
+	var n := L.size(); var s := minf(50.0 if not hand else 46.0, (a.size.x - 30 if hoch or not hand else a.size.x - 420 - (gr() - 1) * 520) / n); var rr := minf(17.0, s * .42); var x0 := size.x / 2 - (n - 1) * s / 2; var y := a.end.y - 40
 	if hoch and hand: y = a.end.y - 236 - mehr()
 	for i in n:
-		var m: int = L[i]; var p := Vector2(x0 + i * s, y - (6 if m == g.mat else 0)); _blase(p, rr, Color(Welt.FARBE[m]), m == g.mat); _kn["m%d" % m] = Rect2(p - Vector2(s / 2, 25), Vector2(s, 56)); var q := str(g.lager.get(m, 0)); rand(text, p + Vector2(-23, 33), q, HORIZONTAL_ALIGNMENT_CENTER, 46, 12, 5, TIN); tx(text, p + Vector2(-23, 33), q, 12, HELL, HORIZONTAL_ALIGNMENT_CENTER, 46)
+		var m: int = L[i]; var p := Vector2(x0 + i * s, y - (6 if m == g.mat else 0)); _stoff(p, rr, m, m == g.mat); _kn["m%d" % m] = Rect2(p - Vector2(s / 2, 25), Vector2(s, 56)); var q := str(g.lager.get(m, 0)); rand(text, p + Vector2(-23, 33), q, HORIZONTAL_ALIGNMENT_CENTER, 46, 12, 5, TIN); tx(text, p + Vector2(-23, 33), q, 12, HELL, HORIZONTAL_ALIGNMENT_CENTER, 46)
 	if _wahl(): return
 	var na: String = Welt.NAME[g.mat]; rand(text, Vector2(size.x / 2 - 100, y - 32), na, HORIZONTAL_ALIGNMENT_CENTER, 200, 15, 6, TIN); tx(text, Vector2(size.x / 2 - 100, y - 32), na, 15, HELL, HORIZONTAL_ALIGNMENT_CENTER, 200)
 ## Möbel und Vorlagen haben eine eigene Auswahlzeile
@@ -216,22 +220,32 @@ func _sechs(p: Vector2, r: float) -> PackedVector2Array:
 	var o := PackedVector2Array()
 	for i in 6: o.append(p + Vector2(cos(i * PI / 3), sin(i * PI / 3)) * r)
 	return o
+var mseite := 0
+func _eigene() -> Array: var L := g.lager.keys().filter(func(m: int) -> bool: return g.lager[m] > 0 and Welt.TEILE[m].size() > 0); L.sort(); return L
+## Farbklecks eines Stoffs. Mischungen zeigen ihre Bestandteile als Kleckse ineinander
+func _stoff(p: Vector2, r: float, m: int, an := false) -> void:
+	_blase(p, r, Color(Welt.FARBE[m]), an); if not Welt.gemischt(m): return
+	var T: Array = Welt.TEILE[m]; kreis(p, r, Color(Welt.FARBE[T[0]]))
+	for i in range(1, T.size()): var a := i * 2.3 + .4; kreis(p + Vector2(cos(a), sin(a)) * r * .38, r * (.6 if T.size() == 2 else .52), Color(Welt.FARBE[T[i]]))
+	kreis(p + Vector2(-r * .33, -r * .42), r * .2, Color(1, 1, 1, .6))
 func _mischer(a: Rect2, hoch: bool) -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color(TIN, .45)); var b := minf(a.size.x - 20, 620); var h := minf(a.size.y - 16, 450.0 if hoch else 372.0); var r := Rect2(a.get_center() - Vector2(b, h) / 2, Vector2(b, h)); var o := r.position; kasten(Rect2(o + Vector2(0, 6), r.size), TIN, 34); kasten(r, HELL, 34)
-	tx(fett, o + Vector2(0, 40), "Betonmischer", 26, KOR, HORIZONTAL_ALIGNMENT_CENTER, b); var c := r.end - Vector2(b - (b - 30), h - 30); _kn["zu"] = Rect2(c - Vector2.ONE * 26, Vector2.ONE * 52); kreis(c, 17, TIN); draw_line(c - Vector2(6, 6), c + Vector2(6, 6), HELL, 4, true); draw_line(c + Vector2(-6, 6), c + Vector2(6, -6), HELL, 4, true)
+	draw_rect(Rect2(Vector2.ZERO, size), Color(TIN, .45)); var b := minf(a.size.x - 20, 620); var h := minf(a.size.y - 16, 530.0 if hoch else 424.0); var r := Rect2(a.get_center() - Vector2(b, h) / 2, Vector2(b, h)); var o := r.position; kasten(Rect2(o + Vector2(0, 6), r.size), TIN, 34); kasten(r, HELL, 34)
+	tx(fett, o + Vector2(0, 40), "Mischtopf" if g.misch_ort.distance_to(g.de.mischer.position) > 3 else "Betonmischer", 26, KOR, HORIZONTAL_ALIGNMENT_CENTER, b); var c := r.end - Vector2(b - (b - 30), h - 30); _kn["zu"] = Rect2(c - Vector2.ONE * 26, Vector2.ONE * 52); kreis(c, 17, TIN); draw_line(c - Vector2(6, 6), c + Vector2(6, 6), HELL, 4, true); draw_line(c + Vector2(-6, 6), c + Vector2(6, -6), HELL, 4, true)
 	# Trommel in der Mitte
 	var m := Vector2(o.x + b / 2, o.y + 112); var w := g.misch_t; var dr: float = g.t * (12 if w >= 0 else .8); var sh := Vector2(sin(g.t * 60), cos(g.t * 47)) * (3 if w >= 0 else 0); kreis(m + sh, 52, TIN); kreis(m + sh, 48, KOR)
 	for i in 6: var q: float = dr + TAU * i / 6; kreis(m + sh + Vector2(cos(q), sin(q)) * 40, 5, HELL)
 	kreis(m + sh, 30, TIN)
-	if g.ergebnis > 0 and w < 0: var k := minf(1, g.ergebnis_t * 4); _blase(m, 28 * k, Color(Welt.FARBE[g.ergebnis]))
+	if g.ergebnis > 0 and w < 0: var k := minf(1, g.ergebnis_t * 4); _stoff(m, 28 * k, g.ergebnis)
 	for i in 2:
 		var p := m + Vector2(-108 if i == 0 else 108, 0)
-		if i < g.wahl.size(): var k := clampf(w * 2.5, 0, 1) if w >= 0 else 0.0; _zbild(p.lerp(m, k), g.wahl[i], 26 * (1 - k * .6))
+		if i < g.wahl.size(): var k := clampf(w * 2.5, 0, 1) if w >= 0 else 0.0; _zbild(p.lerp(m, k), g.wahl[i], 26 * (1 - k * .6)) if Spiel.ZGRUND.has(g.wahl[i]) else _stoff(p.lerp(m, k), 26 * (1 - k * .6), int(g.wahl[i].substr(1)))
 		else: draw_arc(p, 26, 0, TAU, 30, Color(TIN, .25), 3, true); tx(fett, p + Vector2(-26, 9), "?", 24, Color(TIN, .3), HORIZONTAL_ALIGNMENT_CENTER, 52)
 	var s := "Wähl zwei Zutaten"; var f := Color("8a5f6e")
 	if w >= 0: s = "Rumpel, rumpel ..."
-	elif g.ergebnis > 0: s = str(Welt.NAME[g.ergebnis]) + "! " + str(Spiel.KANN[g.ergebnis]); f = TUE.darkened(.25)
+	elif g.ergebnis > 0: s = str(Welt.NAME[g.ergebnis]) + "! " + g.kann_text(g.ergebnis); f = TUE.darkened(.25)
 	elif g.ergebnis == -2: s = "Bäh. Matsch. Das passt nicht zusammen."; f = KOR.darkened(.15)
+	elif g.ergebnis == -3: s = "Das steckt schon drin. Probier etwas anderes."; f = KOR.darkened(.15)
+	elif g.ergebnis == -4: s = "Mehr als drei Stoffe halten nicht zusammen."; f = KOR.darkened(.15)
 	var z := 18; while breit(text, s, z) > b - 30 and z > 11: z -= 1
 	tx(text, o + Vector2(0, 190), s, z, f, HORIZONTAL_ALIGNMENT_CENTER, b)
 	var n := 4 if hoch else 8; var sp := (b - 20) / n
@@ -239,18 +253,56 @@ func _mischer(a: Rect2, hoch: bool) -> void:
 		var e: Array = Spiel.ZUTAT[i]; var p := Vector2(o.x + 10 + sp * (i % n + .5), o.y + 236 + (i / n) * 84); var k := g.menge_von(e[0]); var an: bool = e[0] in g.wahl; _kn["z" + e[0]] = Rect2(p - Vector2(sp / 2, 32), Vector2(sp, 80)); if an: kreis(p, 32, GELB)
 		_zbild(p, e[0], 24); if k < 1: kreis(p, 26, Color(HELL, .65))
 		tx(text, p + Vector2(-sp / 2, 43), e[1], 13 if sp > 78 else 11, TIN if k else Color(TIN, .45), HORIZONTAL_ALIGNMENT_CENTER, sp); kreis(p + Vector2(20, -18), 11, TIN if k else Color("b9b0bd")); tx(text, p + Vector2(9, -14), str(mini(k, 99)), 12, HELL, HORIZONTAL_ALIGNMENT_CENTER, 22)
-	var y := r.end.y - 28; var L := [Welt.BETON, Welt.GLAS, Welt.GUMMI, Welt.LEUCHT, Welt.KERAMIK, Welt.SEIFE, Welt.MOOS, Welt.HONIG, Welt.TURBO, Welt.WOLKE, Welt.REGEN, -1]; tx(text, Vector2(o.x, y - 20), "Entdeckt: %d von 12" % g.entdeckt.size(), 13, Color("8a5f6e"), HORIZONTAL_ALIGNMENT_CENTER, b)
-	for i in 12:
-		var p := Vector2(o.x + b / 2 + (i - 5.5) * minf(34, (b - 30) / 12), y)
-		if g.entdeckt.has(L[i]): _blase(p, 11, Color(Welt.FARBE[L[i]]) if L[i] > 0 else KOR)
-		else: draw_arc(p, 11, 0, TAU, 20, Color(TIN, .25), 2, true)
+	# Fertige Stoffe: lassen sich miteinander und mit jeder Zutat verkneten
+	var y := r.end.y - 38; var L := _eigene(); var pro := maxi(3, int((b - 84) / 50)); var seiten := maxi(1, ceili(L.size() / float(pro))); mseite = clampi(mseite, 0, seiten - 1)
+	kasten(Rect2(o.x + 12, y - 34, b - 24, 64), Color(TIN, .07), 22); tx(text, Vector2(o.x, y - 42), "%d von 231 Stoffen entdeckt" % g.gefunden(), 13, Color("8a5f6e"), HORIZONTAL_ALIGNMENT_CENTER, b)
+	if L.is_empty(): tx(text, Vector2(o.x, y + 3), "Hier landen fertige Stoffe. Auch die kannst du mischen!", 13 if b > 420 else 12, Color("8a5f6e"), HORIZONTAL_ALIGNMENT_CENTER, b)
+	for i in mini(pro, L.size() - mseite * pro):
+		var st: int = L[mseite * pro + i]; var p := Vector2(o.x + b / 2 + (i - (mini(pro, L.size() - mseite * pro) - 1) * .5) * 50, y - 6); var an: bool = ("m%d" % st) in g.wahl; _kn["zm%d" % st] = Rect2(p - Vector2(25, 28), Vector2(50, 62)); if an: kreis(p, 24, GELB)
+		_stoff(p, 16, st); if g.menge_von("m%d" % st) < 1: kreis(p, 18, Color(HELL, .6))
+		tx(text, p + Vector2(-25, 31), str(g.lager.get(st, 0)), 11, TIN, HORIZONTAL_ALIGNMENT_CENTER, 50)
+	if seiten > 1: for e in [-1.0, 1.0]: var q := Vector2(o.x + b / 2 + e * (b / 2 - 28), y - 4); _kn["ms-" if e < 0 else "ms+"] = Rect2(q - Vector2(22, 30), Vector2(44, 60)); draw_colored_polygon(PackedVector2Array([q + Vector2(e * 7, 0), q + Vector2(-e * 5, -9), q + Vector2(-e * 5, 9)]), KOR)
 	if _sag_t > 0 and w < 0 and g.ergebnis == 0: tx(text, o + Vector2(0, 66), _sag, 14, KOR, HORIZONTAL_ALIGNMENT_CENTER, b)
 func _buch(a: Rect2, hoch: bool) -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(TIN, .5)); var b := minf(a.size.x - 20, 640); var h := minf(a.size.y - 16, 640.0 if hoch else 396.0); var r := Rect2(a.get_center() - Vector2(b, h) / 2, Vector2(b, h)); var o := r.position; kasten(Rect2(o + Vector2(0, 6), r.size), TIN, 32); kasten(r, HELL, 32)
 	var c := Vector2(r.end.x - 32, o.y + 34); _kn["zu"] = Rect2(c - Vector2.ONE * 28, Vector2.ONE * 56); kreis(c, 17, TIN); draw_line(c - Vector2(6, 6), c + Vector2(6, 6), HELL, 4, true); draw_line(c + Vector2(-6, 6), c + Vector2(6, -6), HELL, 4, true)
-	for i in 2: var q := Rect2(o.x + 16 + i * 146, o.y + 14, 138, 40); _kn["tab%d" % i] = q; kasten(q, TIN if buch_tab == i else Color(TIN, .09), 20); tx(text, q.position + Vector2(0, 26), ["Erfolge", "Optionen"][i], 16, HELL if buch_tab == i else TIN, HORIZONTAL_ALIGNMENT_CENTER, 138)
-	if buch_tab == 0: _erfolge(r, hoch)
+	var tb := minf(138, (b - 76) / 3 - 6); for i in 3: var q := Rect2(o.x + 14 + i * (tb + 6), o.y + 14, tb, 40); _kn["tab%d" % i] = q; kasten(q, TIN if buch_tab == i else Color(TIN, .09), 20); tx(text, q.position + Vector2(0, 26), ["Karte", "Erfolge", "Optionen"][i], 16 if tb > 110 else 14, HELL if buch_tab == i else TIN, HORIZONTAL_ALIGNMENT_CENTER, tb)
+	if buch_tab == 0: _karte(r)
+	elif buch_tab == 1: _erfolge(r, hoch)
 	else: _optionen(r, hoch)
+var vorhang := 0.0
+var _fu := 0
+var _fu_s := ""
+var _fu_t := 0.0
+func fund(m: int, s: String) -> void: _fu = m; _fu_s = s; _fu_t = 5.5
+## Gefundener Stoff: Name und was er kann
+func _fund(a: Rect2) -> void:
+	if _fu_t <= 0: return
+	var k := minf(1, (5.5 - _fu_t) * 4) * minf(1, _fu_t * 3); var s2: String = g.kann_text(_fu); var na: String = Welt.NAME[_fu]; var b := minf(a.size.x - 20, maxf(maxf(breit(fett, na, 22), breit(text, s2, 14)), breit(text, _fu_s, 13)) + 100); var p := Vector2(size.x / 2 - b / 2, size.y * .17 - (1 - k) * 50)
+	kasten(Rect2(p + Vector2(0, 4), Vector2(b, 78)), Color(TIN, k), 34); kasten(Rect2(p, Vector2(b, 78)), Color(HELL, k), 34); if k > .9: _stoff(p + Vector2(42, 39), 23 + sin(g.t * 6) * 1.5, _fu)
+	tx(text, p + Vector2(80, 23), _fu_s, 13, Color(Color("8a5f6e"), k)); tx(fett, p + Vector2(80, 46), na, 22, Color(TIN, k)); tx(text, p + Vector2(80, 65), s2, 14, Color(TUE.darkened(.25), k))
+func _inselname(a: Rect2, hoch: bool) -> void:
+	var t := g.wild.titel_t; if t <= 0: return
+	var k := minf(1, (5 - t) * 2) * minf(1, t); var y := maxf(size.y * .30, _kart + 118); var z := 46; while breit(fett, g.wild.titel, z) > a.size.x - 40: z -= 2
+	rand(fett, Vector2(0, y), g.wild.titel, HORIZONTAL_ALIGNMENT_CENTER, size.x, z, 14, Color(TIN, k)); tx(fett, Vector2(0, y), g.wild.titel, z, Color(GELB, k), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+	rand(text, Vector2(0, y + 28), g.wild.titel2, HORIZONTAL_ALIGNMENT_CENTER, size.x, 18, 8, Color(TIN, k)); tx(text, Vector2(0, y + 28), g.wild.titel2, 18, Color(HELL, k), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+## Seekarte: entdeckte Inseln mit Namen, geahnte als Fragezeichen. Zu Inseln mit Fahne kann man reisen
+func _karte(r: Rect2) -> void:
+	var f := Rect2(r.position + Vector2(14, 64), r.size - Vector2(28, 100)); kasten(f, Color("8fd3d6"), 22); var p := g.sp.position; var ich := Vector2(p.x, p.z) / 128.0; var s := clampf(f.size.y / 3.4, 66, 104); var c := f.get_center(); var innen := f.grow(-16)
+	for z in range(-6, 7): for x in range(-6, 7):
+		var q := Vector2i(roundi(ich.x), roundi(ich.y)) + Vector2i(x, z); var I := g.w.arch.insel(q) if g.wild.besucht.has(q) or g.wild.fern.has(q) or q == Vector2i.ZERO else null; if I == null or (I.r <= 0 and q != Vector2i.ZERO): continue
+		var m := (I.m / 128.0 if q != Vector2i.ZERO else Vector2.ZERO); var o := c + (m - ich) * s; var rr := (I.r if q != Vector2i.ZERO else 36.0) / 128.0 * s; if not innen.has_point(o): continue
+		var da: bool = q == Vector2i.ZERO or g.wild.besucht.has(q)
+		if not da: kreis(o, rr * .8, Color(1, 1, 1, .35)); tx(fett, o + Vector2(-20, 7), "?", 20, Color(TIN, .35), HORIZONTAL_ALIGNMENT_CENTER, 40); continue
+		kreis(o, rr + 3, Color("f3d69c")); kreis(o, rr, Color(Welt.FARBE[Archipel.ARTEN[I.art][1] if q != Vector2i.ZERO else Welt.GRAS])); kreis(o + Vector2(-rr * .3, -rr * .3), rr * .3, Color(1, 1, 1, .25))
+		if q == Vector2i.ZERO: _stern(o, minf(rr * .6, 12), GELB)
+		elif g.wild.haeuser.has(q): draw_arc(o + Vector2(0, 3), 6, PI, TAU, 10, TIN, 3, true)
+		if g.fahne(q) != null and q != Vector2i.ZERO: draw_line(o + Vector2(rr * .5, 0), o + Vector2(rr * .5, -20), TIN, 2.5, true); kasten(Rect2(o + Vector2(rr * .5, -21), Vector2(15, 10)), KOR, 3)
+		if (q == Vector2i.ZERO or g.fahne(q) != null) and Vector2(p.x, p.z).distance_to(I.m) > 60: _kn["k%d,%d" % [q.x, q.y]] = Rect2(o - Vector2.ONE * maxf(rr, 24), Vector2.ONE * maxf(rr, 24) * 2)
+		rand(text, o + Vector2(-60, rr + 15), I.name_, HORIZONTAL_ALIGNMENT_CENTER, 120, 12, 4, Color(HELL, .9)); tx(text, o + Vector2(-60, rr + 15), I.name_, 12, TIN, HORIZONTAL_ALIGNMENT_CENTER, 120)
+	var d := Vector2(-sin(g.sp.dreh), -cos(g.sp.dreh)); var e := Vector2(-d.y, d.x); draw_colored_polygon(PackedVector2Array([c + d * 14, c - d * 8 + e * 9, c - d * 4, c - d * 8 - e * 9]), TIN); draw_colored_polygon(PackedVector2Array([c + d * 10, c - d * 5.5 + e * 5.5, c - d * 2.5, c - d * 5.5 - e * 5.5]), KOR)
+	var n := g.wild.besucht.size(); var t := ("%d ferne %s entdeckt. Antippen reist nach Hause oder zu einer Insel mit Fahne" if r.size.x > 480 else "%d %s entdeckt. Reise per Tipp: Heimat, Fahnen") % [n, "Insel" if n == 1 else "Inseln"] if n else "Fahr aufs Meer hinaus. Dort sind endlos viele Inseln!"; var z := 14; while breit(text, t, z) > r.size.x - 24 and z > 9: z -= 1
+	tx(text, Vector2(r.position.x, r.end.y - 14), t, z, Color("8a5f6e"), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 func _erfolge(r: Rect2, hoch: bool) -> void:
 	var sp := 1 if hoch else 2; var ze := ceili(Auftraege.ERFOLGE.size() / float(sp)); var zh := minf(50.0, (r.size.y - 82) / ze); var sb := (r.size.x - 32) / sp
 	for i in Auftraege.ERFOLGE.size():
@@ -273,7 +325,7 @@ func _titel(a: Rect2, hoch: bool) -> void:
 	elif not g.hand(): var h := "WASD laufen, Leertaste springen, links sprühen, rechts saugen"; var bh := breit(text, h, 15) + 28; kasten(Rect2(size.x / 2 - bh / 2, r.end.y + 16, bh, 30), Color(HELL, .92), 15); tx(text, Vector2(size.x / 2 - bh / 2 + 14, r.end.y + 36), h, 15, TIN)
 func tippe(p: Vector2) -> bool:
 	var n := ""
-	for k: String in ["ton", "neu", "start", "zu", "steig", "misch", "mo-", "mo+", "tab0", "tab1"] + _kn.keys(): if _kn.has(k) and (_kn[k] as Rect2).has_point(p): n = k; break
+	for k: String in ["ton", "neu", "start", "zu", "steig", "misch", "mo-", "mo+", "tab0", "tab1", "tab2"] + _kn.keys(): if _kn.has(k) and (_kn[k] as Rect2).has_point(p): n = k; break
 	if n == "": return false
 	match n:
 		"ton": Sfx.toggle()
@@ -287,13 +339,15 @@ func tippe(p: Vector2) -> bool:
 		"zurueck": g.zurueck()
 		"mo-": g.moebel_wechsel(-1)
 		"mo+": g.moebel_wechsel(1)
-		"tab0", "tab1": buch_tab = int(n[3]); Sfx.play("klick")
+		"tab0", "tab1", "tab2": buch_tab = int(n[3]); Sfx.play("klick")
 		"teile": Sfx.play("klick"); g.teile()
 		"heim": g.heim()
 		"e_grafik", "e_blick", "e_musik", "e_links", "e_gross", "e_vibra": g.stelle_ein(n.substr(2))
 		"misch": g.mische_auf()
 		_:
-			if n[0] == "z": g.zutat(n.substr(1))
+			if n.begins_with("ms"): mseite += 1 if n == "ms+" else -1; Sfx.play("klick")
+			elif n[0] == "z": g.zutat(n.substr(1))
+			elif n[0] == "k": var q := n.substr(1).split(","); g.reise_zu(Vector2i(int(q[0]), int(q[1])))
 			elif n[0] == "f" and n.length() == 2: g.form_wahl(int(n[1]))
 			elif n[0] == "m": g.mat = int(n.substr(1)); Sfx.play("klick", -6)
 	return true

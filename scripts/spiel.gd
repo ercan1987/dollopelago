@@ -43,7 +43,7 @@ var _halt := 0.0
 var _weit := 4.0
 var _letzt := Vector3.ZERO
 var _biss := 0.0
-var _teil := {"p": PackedVector3Array(), "v": PackedVector3Array(), "t": PackedFloat32Array(), "s": PackedByteArray()}
+var _teil := {"p": PackedVector3Array(), "v": PackedVector3Array(), "t": PackedFloat32Array(), "s": PackedInt32Array()}
 var _tm := MultiMeshInstance3D.new()
 var leute: Array[Kiesel] = []
 var au := Auftraege.new()
@@ -58,6 +58,7 @@ var vorlage_i := 0                # 0 = neu kopieren
 var eigene: Array[Fahrzeug] = []  # selbst gebaute Flitzer, höchstens drei
 var rennen := Rennen.new()
 var wetter := Wetter.new()
+var wild := Wildnis.new()
 var bogen_fest := false
 var besuch := ""                  # Name, wenn das hier die Insel von jemand anderem ist
 var link_fehler := ""
@@ -67,7 +68,6 @@ var nacht := 0.0
 var nacht_soll := 0.0
 var morgen := 0.0
 var licht_p: Array[Vector3] = []
-var _tief := Image.create_empty(Welt.N, Welt.N, false, Image.FORMAT_R8)
 var _tief_t: ImageTexture
 var sich := 0.0
 var stufe := 0
@@ -80,6 +80,7 @@ var _nah := false
 var konfetti := 0.0
 var _nah_f: Fahrzeug = null
 var _wisch := 0
+var _vor := Vector3.ZERO             # Ort im letzten Bild, für die Richtung der Reise
 
 # ---------- Aufträge ----------
 var _txt := {}
@@ -94,16 +95,20 @@ func _meist() -> int:
 func roh() -> int: return lager.get(Welt.SAND, 0) + lager.get(Welt.LEHM, 0) + lager.get(Welt.STEIN, 0)
 ## Ist hier ein Haus? Strahlen nach oben und in zwölf Richtungen
 func haus(p: Vector3) -> Dictionary:
+	if not Welt.drin(p, 7): return {"dach": false, "zu": 0, "gut": false}
 	var a := p + Vector3(0, 1.0, 0); var dach := 0; var zu := 0; var auf := 0
 	for r: Vector3 in [Vector3(0, 1, 0), Vector3(.3, 1, .2), Vector3(-.3, 1, -.2)]: if w.strahl(a, r.normalized(), 9.0) != null: dach += 1
 	for i in 48: if w.strahl(a - Vector3(0, .45 * (i % 2), 0), Vector3(sin(TAU * i / 48), .02, cos(TAU * i / 48)), 5.9) != null: zu += 1
 	return {"dach": dach >= 2, "zu": zu, "gut": dach >= 2 and zu >= 30 and zu < 48}
 func menge(p: Vector3, r: float, m: int) -> int:
+	if not Welt.drin(p, 1): return 0
+	var ja := PackedByteArray(); ja.resize(256); ja[m] = 1
+	if Welt.EIG[m]: for i in 256: if Welt.EIG[i] & Welt.EIG[m] == Welt.EIG[m]: ja[i] = 1      # Mischungen zählen mit, wenn sie alles können, was gefragt ist
 	var c := (p - Welt.O) / Welt.V; var g := int(r / Welt.V); var o := 0; var s := w.S; var k := w.M
 	for y in range(maxi(0, int(c.y) - 4), mini(Welt.NY, int(c.y) + g)):
 		for z in range(maxi(0, int(c.z) - g), mini(Welt.N, int(c.z) + g)):
 			var i := z * Welt.N + y * Welt.NN
-			for x in range(maxi(0, int(c.x) - g), mini(Welt.N, int(c.x) + g)): if k[i + x] == m and s[i + x] < 128: o += 1
+			for x in range(maxi(0, int(c.x) - g), mini(Welt.N, int(c.x) + g)): if ja[k[i + x]] and s[i + x] < 128: o += 1
 	return o
 func feier(p: Vector3) -> void:
 	brumm(60)
@@ -120,7 +125,8 @@ static func umzug(von := OS.get_user_data_dir().get_base_dir() + "/Rohbau Insel/
 	var f := FileAccess.open("user://umzug", FileAccess.WRITE); if f: f.store_string("fertig")
 func _ready() -> void:
 	umzug(); _browser(); add_child(w); add_child(sp); var probe := "--test" in OS.get_cmdline_user_args() and not "--sichern" in OS.get_cmdline_user_args(); var alt: bool = not frisch and not probe and (FileAccess.file_exists("user://insel2.dat") or FileAccess.file_exists("user://insel.dat"))
-	w.laden("res://assets/welt/insel.bin"); add_child(de); de.bau(w); au.g = self; add_child(rennen); rennen.bau(self); add_child(wetter); wetter.bau(self)
+	w.laden("res://assets/welt/insel.bin"); for z in Welt.N: _tiefe(z)
+	w.tief.clear(); add_child(de); de.bau(w); au.g = self; add_child(rennen); rennen.bau(self); add_child(wetter); wetter.bau(self); add_child(wild); wild.bau(self)
 	au.rita = mensch("Rita", "ff8a5c", "helm", 1.0, Vector2(4.6, 4.0)); au.ole = mensch("Ole", "5f8fd0", "suedwester", 1.1, Vector2(20, -15.6)); au.asch = mensch("Frau Asch", "d85a6a", "brille", 1.05, Vector2(-27.5, -15.0)); au.bruno = mensch("Bruno", "ffc53d", "imker", 1.2, Vector2(22.5, 20.5)); au.nuri = mensch("Nuri", "c9b8f5", "zopf", .8, Vector2(35, -32)); au.rita.redet = 99
 	sp.bau(w, de.mat); sp.position = Vector3(7.0, w.boden(7.0, 11.8) + .1, 11.8); sp.dreh = .28
 	if info.get("insel", "") != "" and not frisch: if _besuche(): alt = false      # kaputter Link: die eigene Insel laden
@@ -128,14 +134,13 @@ func _ready() -> void:
 	var e := Environment.new(); e.background_mode = Environment.BG_COLOR; e.background_color = Color("fac8b8"); e.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED; var we := WorldEnvironment.new(); we.environment = e; add_child(we)
 	var k := SphereMesh.new(); k.radius = 240; k.height = 480; k.radial_segments = 24; k.rings = 16; himmel.mesh = k; himmel.material_override = _sm("himmel"); himmel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; himmel.sorting_offset = -200; add_child(himmel)
 	var pl := PlaneMesh.new(); pl.size = Vector2(620, 620); meer.mesh = pl; meer.material_override = _sm("wasser"); meer.position.y = Welt.WASSER; meer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(meer)
-	for z in Welt.N: _tiefe(z)
-	w.tief.clear()
-	_tief_t = ImageTexture.create_from_image(_tief); (meer.material_override as ShaderMaterial).set_shader_parameter("grund", _tief_t)
+	for z: int in w.tief: _tiefe(z)
+	w.tief.clear(); _tief_t = ImageTexture.create_from_image(w.tiefe); (meer.material_override as ShaderMaterial).set_shader_parameter("grund", _tief_t)
 	sonne.rotation_degrees = Vector3(-46, 40, 0); sonne.light_color = Color("fff0d6"); sonne.shadow_enabled = true; sonne.directional_shadow_max_distance = 45; sonne.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; sonne.shadow_bias = .08; sonne.shadow_normal_bias = 2.0; add_child(sonne)
 	for i in 4: var o := OmniLight3D.new(); o.omni_range = 9; o.distance_fade_enabled = true; o.distance_fade_begin = 30; o.distance_fade_length = 10; o.light_color = Color("ffdf8a"); o.light_energy = 0; o.visible = false; add_child(o); lampen.append(o)
 	geist_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; geist_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; geist_mat.albedo_color = Color(1, 1, 1, .28); geist_mat.cull_mode = BaseMaterial3D.CULL_BACK; geist.material_override = geist_mat; geist.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(geist)
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; var sm := SphereMesh.new(); sm.radius = .06; sm.height = .12; sm.radial_segments = 7; sm.rings = 4; mm.mesh = sm; mm.instance_count = 170; mm.visible_instance_count = 0; _tm.multimesh = mm
-	var pm := StandardMaterial3D.new(); pm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; pm.vertex_color_use_as_albedo = true; pm.vertex_color_is_srgb = true; _tm.material_override = pm; _tm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _tm.custom_aabb = AABB(Vector3(-60, -5, -60), Vector3(120, 70, 120)); add_child(_tm)
+	var pm := StandardMaterial3D.new(); pm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; pm.vertex_color_use_as_albedo = true; pm.vertex_color_is_srgb = true; _tm.material_override = pm; _tm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _tm.custom_aabb = AABB(Vector3.ONE * -1e5, Vector3.ONE * 2e5); add_child(_tm)
 	add_child(tcam); tcam.fov = 50; tcam.far = 520; tcam.make_current(); var cl := CanvasLayer.new(); add_child(cl); hud.g = self; cl.add_child(hud); get_window().size_changed.connect(_fit); _fit(); hud.alt = alt
 	if frisch: los()
 func _sm(n: String) -> ShaderMaterial: var m := ShaderMaterial.new(); m.shader = load("res://shaders/%s.gdshader" % n); return m
@@ -143,7 +148,7 @@ func _tiefe(z: int) -> void:
 	for x in Welt.N:
 		var y := 14
 		while y > 3 and w.S[x + z * Welt.N + y * Welt.NN] > 127: y -= 1
-		var i := x + z * Welt.N + y * Welt.NN; var a: int = w.S[i]; var b: int = w.S[i + Welt.NN]; var h := (y + (clampf((128.0 - a) / maxf(1, b - a), 0, 1) if b > 127 else 1.0)) * Welt.V; _tief.set_pixel(x, z, Color(clampf((h - 1.5) / 4.0, 0, 1), 0, 0))
+		var i := x + z * Welt.N + y * Welt.NN; var a: int = w.S[i]; var b: int = w.S[i + Welt.NN]; var h := (y + (clampf((128.0 - a) / maxf(1, b - a), 0, 1) if b > 127 else 1.0)) * Welt.V; w.tiefe.set_pixel(x, z, Color(clampf((h - 1.5) / 4.0, 0, 1), 0, 0))
 func _browser() -> void:
 	if OS.has_feature("web"):
 		var j: Variant = JavaScriptBridge.eval("window.dollop ? JSON.stringify(window.dollop.info()) : ''", true)
@@ -156,19 +161,19 @@ func _fit() -> void:
 	f.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS; f.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND; f.content_scale_size = Vector2i(css * k); hud.safe_k = k
 	get_viewport().scaling_3d_scale = clampf(sqrt((1.4 if hand() else 2.6) / (px.x * px.y / 1e6)) * [1.0, 1.0, .8, .62][mini(3, stufe)], .35, 1.0); sonne.shadow_enabled = stufe < 1 and not hand(); get_viewport().msaa_3d = Viewport.MSAA_2X if stufe < 2 else Viewport.MSAA_DISABLED
 	get_viewport().mesh_lod_threshold = [2.0, 2.5, 4.0, 6.0][mini(3, stufe)] * (1.5 if hand() else 1.0)
-	for h in de.halme: h.visibility_range_end = [60, 45, 32, 20][mini(3, stufe)]
+	de.gras.teil = [1.0, .8, .5, .25][mini(3, stufe)] * (.7 if hand() else 1.0)
 	sp.cam.fov = 72 if px.x > px.y else 88
 func los() -> void: stand = "spiel"; sp.cam.make_current(); au.rita.redet = 3; Sfx.song("insel" if einst.musik else ""); Sfx.loop("meer", true, -24); hud.neu_t = 0; if not hand(): Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 func neu() -> void:
-	for n in ["insel.dat", "insel.cfg", "insel2.dat", "insel2.cfg"]: DirAccess.remove_absolute("user://" + n)
+	for n in ["insel.dat", "insel.cfg", "insel2.dat", "insel2.cfg", "welt.dat"]: DirAccess.remove_absolute("user://" + n)
 	frisch = true; get_tree().reload_current_scene()
 
 # ---------- Insel teilen ----------
 func beschreibung() -> Dictionary:
 	var L := []; var D := []
-	for x in leute: L.append([x.position, x.hat_haus])
-	for m: Dictionary in de.moebel: D.append([Moebel.ARTEN.find_custom(func(a: Array) -> bool: return a[0] == m.art), m.m, m.p, m.d])
-	return {"pos": sp.position, "dreh": sp.dreh, "moebel": D, "licht": licht_p, "leute": L, "wagen": eigene.map(func(f: Fahrzeug) -> Array: return [f.bau, f.position, f.gier]), "rennen": rennen.best if rennen.hier() else {}, "bogen": bogen_fest, "kalt": de.lava_kalt > .5}
+	for x in leute: if x.wild == null: L.append([x.position, x.hat_haus])
+	for m: Dictionary in de.moebel: if absf(m.p.x) < 51 and absf(m.p.z) < 51: D.append([Moebel.ARTEN.find_custom(func(a: Array) -> bool: return a[0] == m.art), m.m, m.p, m.d])
+	return {"pos": sp.position if absf(sp.position.x) < 51 and absf(sp.position.z) < 51 else Vector3(7, w.arch.insel(Vector2i.ZERO).hoehe(0, 0) + 8, 11.8), "dreh": sp.dreh, "moebel": D, "licht": licht_p, "leute": L, "wagen": eigene.map(func(f: Fahrzeug) -> Array: return [f.bau, f.position, f.gier]), "rennen": rennen.best if rennen.hier() else {}, "bogen": bogen_fest, "kalt": de.lava_kalt > .5}
 func teile() -> void:
 	if not w.fertig() or jobs.size(): return
 	var s := Teilen.packen(w, beschreibung()); if OS.has_feature("web"): JavaScriptBridge.eval("window.dollop.teile('%s')" % s)
@@ -187,12 +192,12 @@ func _besuche() -> bool:
 
 # ---------- Speichern ----------
 func _sichere() -> void:
-	if ("--test" in OS.get_cmdline_user_args() and not "--sichern" in OS.get_cmdline_user_args()) or not w.fertig() or jobs.size() or besuch != "": return
-	w.stand_sichern("user://insel2.dat"); var c := ConfigFile.new(); var L := []; var D := []; var W := []
-	for x in leute: L.append([x.name_, x.position, x.hat_haus])
+	if ("--test" in OS.get_cmdline_user_args() and not "--sichern" in OS.get_cmdline_user_args()) or jobs.size() or besuch != "": return
+	w.stand_sichern("user://insel2.dat", "user://welt.dat"); var c := ConfigFile.new(); var L := []; var D := []; var W := []
+	for x in leute: if x.wild == null: L.append([x.name_, x.position, x.hat_haus])
 	for m: Dictionary in de.moebel: D.append([m.art, m.m, m.p, m.d])
 	for e: Dictionary in de.dinge: if e.art == "baum" and e.weg > 0: W.append(e.p)
-	for a: Array in [["lager", lager], ["taschen", taschen], ["mat", mat], ["form", form], ["frei", formen_frei], ["entdeckt", entdeckt], ["auftrag", auftrag], ["pos", sp.position], ["dreh", sp.dreh], ["leute", L], ["licht", licht_p], ["nacht", nacht_soll], ["gebaut", gebaut], ["moebel", D], ["erfolge", au.stand], ["ord", 1], ["wege", au.wege], ["blasen", de.geplatzt], ["vorlagen", vorlagen.map(_pack)], ["besucht", au.besucht], ["eigene", eigene.map(func(f: Fahrzeug) -> Array: return [_pack(f.bau), f.position, f.gier])], ["rennen", [rennen.best, rennen.siege]], ["wagen", au.stoffe], ["gegraben", gegraben], ["einst", einst], ["mischer", [de.mischer.position, de.mischer.gier]], ["kahn", [de.kahn.position, de.kahn.gier]], ["baeume", W]]: c.set_value("s", a[0], a[1])
+	for a: Array in [["lager", lager], ["taschen", taschen], ["mat", mat], ["form", form], ["frei", formen_frei], ["entdeckt", entdeckt], ["auftrag", auftrag], ["pos", sp.position], ["dreh", sp.dreh], ["leute", L], ["licht", licht_p], ["nacht", nacht_soll], ["gebaut", gebaut], ["moebel", D], ["erfolge", au.stand], ["ord", 1], ["wege", au.wege], ["blasen", de.geplatzt], ["vorlagen", vorlagen.map(_pack)], ["besucht", au.besucht], ["eigene", eigene.map(func(f: Fahrzeug) -> Array: return [_pack(f.bau), f.position, f.gier])], ["rennen", [rennen.best, rennen.siege]], ["wagen", au.stoffe], ["gegraben", gegraben], ["einst", einst], ["wild", wild.sichern()], ["mischer", [de.mischer.position, de.mischer.gier]], ["kahn", [de.kahn.position, de.kahn.gier]], ["baeume", W]]: c.set_value("s", a[0], a[1])
 	c.save("user://insel2.cfg")
 func _pack(v: Dictionary) -> Dictionary: var o := v.duplicate(); o.erase("netz"); o.s = v.s.compress(FileAccess.COMPRESSION_ZSTD); o.m = v.m.compress(FileAccess.COMPRESSION_ZSTD); o.l = v.s.size(); return o
 func _aus(v: Dictionary) -> Dictionary: v.s = v.s.decompress(v.l, FileAccess.COMPRESSION_ZSTD); v.m = v.m.decompress(v.l, FileAccess.COMPRESSION_ZSTD); return v
@@ -213,9 +218,9 @@ func _uebernimm() -> bool:
 func _lade() -> void:
 	var c := ConfigFile.new(); var neu2 := FileAccess.file_exists("user://insel2.dat")
 	if c.load("user://insel2.cfg" if neu2 else "user://insel.cfg") != OK or not (w.stand_laden("user://insel2.dat") if neu2 else _uebernimm()): return
-	w.rechne(100000000); lager = c.get_value("s", "lager", {}); taschen.merge(c.get_value("s", "taschen", {}), true); mat = c.get_value("s", "mat", mat); form = c.get_value("s", "form", 0); formen_frei = c.get_value("s", "frei", 1); entdeckt = c.get_value("s", "entdeckt", {}); auftrag = c.get_value("s", "auftrag", 0); sp.position = c.get_value("s", "pos", sp.position) + Vector3(0, .2, 0); sp.dreh = c.get_value("s", "dreh", 0.0); licht_p.assign(c.get_value("s", "licht", [])); nacht_soll = c.get_value("s", "nacht", 0.0); nacht = nacht_soll; gebaut = c.get_value("s", "gebaut", 0); gegraben = c.get_value("s", "gegraben", 0.0); au.stand = c.get_value("s", "erfolge", {}); au.besucht = c.get_value("s", "besucht", {}); einst.merge(c.get_value("s", "einst", {}), true)
+	w.rechne(100000000); w.weite_laden("user://welt.dat"); w.sofort(c.get_value("s", "pos", sp.position), true); lager = c.get_value("s", "lager", {}); taschen.merge(c.get_value("s", "taschen", {}), true); mat = c.get_value("s", "mat", mat); form = c.get_value("s", "form", 0); formen_frei = c.get_value("s", "frei", 1); entdeckt = c.get_value("s", "entdeckt", {}); auftrag = c.get_value("s", "auftrag", 0); sp.position = c.get_value("s", "pos", sp.position) + Vector3(0, .2, 0); sp.dreh = c.get_value("s", "dreh", 0.0); licht_p.assign(c.get_value("s", "licht", [])); nacht_soll = c.get_value("s", "nacht", 0.0); nacht = nacht_soll; gebaut = c.get_value("s", "gebaut", 0); gegraben = c.get_value("s", "gegraben", 0.0); au.stand = c.get_value("s", "erfolge", {}); au.besucht = c.get_value("s", "besucht", {}); einst.merge(c.get_value("s", "einst", {}), true)
 	if c.get_value("s", "ord", 0) == 0: auftrag = {9: 11, 10: 11, 12: 13}.get(auftrag, auftrag); if auftrag > 12: formen_frei = maxi(formen_frei, 6)      # Reihenfolge seit dem 25.12.2026 neu
-	au.wege = c.get_value("s", "wege", {}); de.geplatzt = c.get_value("s", "blasen", 0)
+	wild.laden(c.get_value("s", "wild", {})); au.wege = c.get_value("s", "wege", {}); de.geplatzt = c.get_value("s", "blasen", 0)
 	for v: Dictionary in c.get_value("s", "vorlagen", []): vorlagen.append(_aus(v))
 	for e: Array in c.get_value("s", "eigene", []): flitzer_neu(_aus(e[0]), e[1], e[2])
 	var re: Array = c.get_value("s", "rennen", [{}, 0]); rennen.best = re[0]; rennen.siege = re[1]; au.stoffe = c.get_value("s", "wagen", {})
@@ -231,9 +236,17 @@ func _lade() -> void:
 	for f: Array in [[de.mischer, "mischer"], [de.kahn, "kahn"]]: var q: Array = c.get_value("s", f[1], []); if q: f[0].position = q[0]; f[0].gier = q[1]; f[0].rotation.y = q[1]
 
 # ---------- Mischer ----------
-func menge_von(z: String) -> int: return lager.get({"sand": Welt.SAND, "lehm": Welt.LEHM, "stein": Welt.STEIN}[z], 0) / ROH if z in ["sand", "lehm", "stein"] else taschen[z]
+const STOFF := 300                # so viel fertiger Stoff geht in eine Mischung
+const ZGRUND := {"pilz": Welt.LEUCHT, "saft": Welt.GUMMI, "glut": Welt.TURBO, "honig": Welt.HONIG, "watte": Welt.WOLKE, "sand": Welt.GLAS, "lehm": Welt.KERAMIK, "stein": Welt.BETON}
+var misch_ort := Vector3.ZERO
+func kann_text(m: int) -> String:
+	if KANN.has(m): return KANN[m]
+	var s := Welt.was(m); return s.left(1).to_upper() + s.substr(1) + "."
+func gefunden() -> int: return entdeckt.keys().filter(func(m: int) -> bool: return m > 0).size()
+func menge_von(z: String) -> int: return lager.get(int(z.substr(1)), 0) / STOFF if z[0] == "m" and z[1] < "a" else lager.get({"sand": Welt.SAND, "lehm": Welt.LEHM, "stein": Welt.STEIN}[z], 0) / ROH if z in ["sand", "lehm", "stein"] else taschen[z]
 func mische_auf() -> void:
 	if stand != "spiel": return
+	misch_ort = de.mischer.position + Vector3(0, 2.6, 0); if not sp.faehrt and sp.position.distance_to(de.mischer.position) > 4.6: for m: Dictionary in de.moebel: if m.art == "topf" and m.p.distance_to(sp.position) < 3.4: misch_ort = m.p + Vector3(0, 1.0, 0)
 	stand = "misch"; wahl.clear(); ergebnis = 0; spruehen = false; saugen = false; stick = Vector2.ZERO; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; Sfx.play("tuer")
 func mische_zu() -> void: if misch_t < 0: stand = "spiel"; if not hand(): Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 func zutat(z: String) -> void:
@@ -247,19 +260,24 @@ func _mische(dt: float) -> void:
 	if misch_t < 0: return
 	misch_t += dt
 	if misch_t < 1.5: return
-	misch_t = -1; ergebnis_t = 0; var s := wahl.duplicate(); s.sort(); var e: int = REZEPT.get("+".join(s), -2); ergebnis = e
+	misch_t = -1; ergebnis_t = 0; var s := wahl.duplicate(); s.sort(); var e: int = REZEPT.get("+".join(s), -2)
+	if wahl.any(func(z: String) -> bool: return not ZGRUND.has(z)):      # fertige Stoffe verkneten: der neue kann alles, was drinsteckt
+		var L: Array = wahl.map(func(z: String) -> int: return ZGRUND[z] if ZGRUND.has(z) else int(z.substr(1))); e = Welt.knete(L[0], L[1])
+		if e == -2 or e in L: ergebnis = -4 if e == -2 else -3; wahl.clear(); Sfx.play("nein", -4); return
+	ergebnis = e
 	for z in wahl:
 		if z in ["sand", "lehm", "stein"]: lager[{"sand": Welt.SAND, "lehm": Welt.LEHM, "stein": Welt.STEIN}[z]] -= ROH
-		else: taschen[z] -= 1
-	wahl.clear(); misch_nr += 1; w.rueck.clear(); var p := de.mischer.position + Vector3(0, 2.6, 0)
+		elif ZGRUND.has(z): taschen[z] -= 1
+		else: lager[int(z.substr(1))] -= STOFF
+	wahl.clear(); misch_nr += 1; w.rueck.clear(); var p := misch_ort
 	if e == -2:
 		Sfx.play("matsch")
 		lager[Welt.LEHM] = lager.get(Welt.LEHM, 0) + ROH
 		for i in 25: funke(p, Vector3(randf_range(-3, 3), randf_range(2, 6), randf_range(-3, 3)), Welt.LEHM, 1.2)
 	elif e == -1:
 		Sfx.play("bumm"); entdeckt[-1] = true; stand = "spiel"; if not hand(): Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-		sp.faehrt = null; var r := sp.position - de.mischer.position; r.y = 0; sp.v = r.normalized() * 9 + Vector3(0, 13, 0); hud.blitz = .8; hud.sage("KAWUMM! Das merken wir uns."); for i in 60: funke(p, Vector3(randf_range(-6, 6), randf_range(2, 10), randf_range(-6, 6)), Welt.GUMMI if i % 2 else Welt.LEUCHT, 1.5)
-	else: Sfx.play("sieg" if not entdeckt.has(e) else "auftrag", -4); entdeckt[e] = true; lager[e] = lager.get(e, 0) + JE; mat = e; for i in 25: funke(p, Vector3(randf_range(-3, 3), randf_range(3, 7), randf_range(-3, 3)), e, 1.3)
+		sp.faehrt = null; var r := sp.position - misch_ort; r.y = 0; sp.v = r.normalized() * 9 + Vector3(0, 13, 0); hud.blitz = .8; hud.sage("KAWUMM! Das merken wir uns."); for i in 60: funke(p, Vector3(randf_range(-6, 6), randf_range(2, 10), randf_range(-6, 6)), Welt.GUMMI if i % 2 else Welt.LEUCHT, 1.5)
+	else: Sfx.play("sieg" if not entdeckt.has(e) else "auftrag", -4); neu_entdeckt(e); lager[e] = lager.get(e, 0) + JE; mat = e; for i in 25: funke(p, Vector3(randf_range(-3, 3), randf_range(3, 7), randf_range(-3, 3)), e, 1.3)
 
 # ---------- Pistole ----------
 func funke(p: Vector3, v: Vector3, m: int, d := .5) -> void:
@@ -270,8 +288,8 @@ func _funken(dt: float) -> void:
 	for i in n:
 		var l: float = _teil.t[i] - dt
 		if l <= 0: continue
-		var v: Vector3 = _teil.v[i]; if _teil.s[i] < 100: v.y -= 11 * dt
-		var p: Vector3 = _teil.p[i] + v * dt; var m: int = _teil.s[i] % 100; _teil.p[j] = p; _teil.v[j] = v; _teil.t[j] = l; _teil.s[j] = _teil.s[i]
+		var v: Vector3 = _teil.v[i]; if _teil.s[i] < 1000: v.y -= 11 * dt
+		var p: Vector3 = _teil.p[i] + v * dt; var m: int = _teil.s[i] % 1000; _teil.p[j] = p; _teil.v[j] = v; _teil.t[j] = l; _teil.s[j] = _teil.s[i]
 		mm.set_instance_transform(j, Transform3D(Basis.from_scale(Vector3.ONE * minf(1, l * 5)), p)); var f := Welt.PAL[m]; mm.set_instance_color(j, Color(f.x, f.y, f.z)); j += 1
 	mm.visible_instance_count = j; for k: String in ["p", "v", "t", "s"]: _teil[k].resize(j)
 
@@ -310,7 +328,7 @@ func _pistole(dt: float) -> void:
 			if _start == null: _weit = clampf(a.distance_to(ziel) - .1 if ziel != null else 3.5, 1.7, 6.5); _start = a + r * _weit; _letzt = _start; jobs.append(_job("strang", _letzt, _letzt, .5, 0)); return
 			var z := a + r * _weit
 			if ziel != null and a.distance_to(ziel) < _weit - .9 and a.distance_to(ziel) > 1.7: z = ziel
-			for i in 2: funke(mu, (z - mu) * 3.2 + Vector3(randf() - .5, randf() - .5, randf() - .5), 100 + mat, .3)
+			for i in 2: funke(mu, (z - mu) * 3.2 + Vector3(randf() - .5, randf() - .5, randf() - .5), 1000 + mat, .3)
 			if z.distance_to(_letzt) > .3: var q := _letzt.move_toward(z, minf(1.6, 9 * maxf(dt, .03))); if q.distance_to(_letzt) > .1: jobs.append(_job("strang", _letzt, q, .5, 0)); _letzt = q
 		"wand":
 			if _start == null: if ziel != null: _start = ziel; _letzt = ziel
@@ -318,7 +336,7 @@ func _pistole(dt: float) -> void:
 			if absf(r.y) > .02:
 				var l: float = (_start.y - a.y) / r.y; if l < 0 or l > 10: l = 8.0 / maxf(.3, Vector2(r.x, r.z).length())
 				var z := a + r * l; z.y = _letzt.y; var d := z - _letzt; d.y = 0
-				for i in 2: funke(mu, (z + Vector3(0, randf() * 2, 0) - mu) * 3, 100 + mat, .33)
+				for i in 2: funke(mu, (z + Vector3(0, randf() * 2, 0) - mu) * 3, 1000 + mat, .33)
 				if d.length() > .5: var q := _letzt + d.limit_length(1.2); var b: Variant = w.strahl(q + Vector3(0, 1.1, 0), Vector3.DOWN, 4.0); if b != null: q.y = b.y
 				if d.length() > .5: var q := _letzt + d.limit_length(1.2); var b: Variant = w.strahl(q + Vector3(0, 1.1, 0), Vector3.DOWN, 4.0); q.y = b.y if b != null else _letzt.y; jobs.append(_job("wand", _letzt, q, .38, 2.7)); _letzt = q
 		"kuppel":
@@ -415,6 +433,7 @@ func zerlege(f: Fahrzeug) -> void:
 	for i in 24: funke(f.position + Vector3(randf_range(-1, 1), randf_range(.3, 1.6), randf_range(-1, 1)), Vector3(randf_range(-3, 3), randf_range(1, 5), randf_range(-3, 3)), f.bau.haupt, .9)
 	eigene.erase(f); f.queue_free()
 ## Kurzes Brummen am Handy
+func neu_entdeckt(m: int) -> void: entdeckt[m] = true; au.erfolg("stoffe", entdeckt.size())
 func brumm(ms: int) -> void: if hand() and einst.vibra: Input.vibrate_handheld(ms)
 # ---------- Möbel ----------
 func _zeige_moebel(p: Vector3) -> void:
@@ -451,7 +470,7 @@ func _baue() -> void:
 	while jobs.size():
 		var j: Dictionary = jobs[0]; var n := w.auftrag(j.f, j.a, j.b, j.r, j.h, j.m, j.y, j.y); gebaut += n; lager[j.m] = maxi(0, lager.get(j.m, 0) - ceili(n * .6))
 		if j.f == "kuppel" and n > 0: for i in 3: var a := randf() * TAU; var q := sqrt(maxf(0, j.h * j.h - pow(j.y - j.a.y, 2))) * Welt.V; funke(Welt.O + j.a * Welt.V + Vector3(cos(a) * q, (j.y - j.a.y) * Welt.V, sin(a) * q), Vector3(cos(a), 1.5, sin(a)), j.m, .5)
-		if n > 0 and j.m == Welt.LEUCHT and not licht_p.any(func(q: Vector3) -> bool: return q.distance_to(j.p) < 2.5): licht_p.append(j.p + Vector3(0, .8, 0))
+		if n > 0 and Welt.kann(j.m, Welt.LEUCHT) and not licht_p.any(func(q: Vector3) -> bool: return q.distance_to(j.p) < 2.5): licht_p.append(j.p + Vector3(0, .8, 0))
 		if j.y == int(j.a.y): de.maehe(j.p, j.h * Welt.V if j.f == "kuppel" else 2.8 if j.f == "turm" else 1.4 if j.f == "roehre" else 1.0)
 		j.y += 1; if lager[j.m] <= 0 and n > 0: j.y = 999; hud.sage(str(Welt.NAME[j.m]) + " ist leer")
 		j.n = j.get("n", 0) + n
@@ -492,7 +511,7 @@ func _saug(dt: float, a: Vector3, r: Vector3, mu: Vector3) -> void:
 	if ziel == null or a.distance_to(ziel) > 7.5: return
 	# Niemandem den Boden unter den Füßen wegziehen
 	for x in leute: if Vector2(ziel.x - x.position.x, ziel.z - x.position.z).length() < 1.7 and ziel.y < x.position.y + .35: return
-	for i in 2: var q: Vector3 = ziel + Vector3(randf() - .5, randf() * .4, randf() - .5); funke(q, (mu - q) * 3.0, 100 + maxi(1, w.stoff(ziel - r * -.2)), .32)
+	for i in 2: var q: Vector3 = ziel + Vector3(randf() - .5, randf() * .4, randf() - .5); funke(q, (mu - q) * 3.0, 1000 + maxi(1, w.stoff(ziel - r * -.2)), .32)
 	if _biss <= 0:
 		brumm(8); _biss = .1; var o := w.saug(ziel - r * .3, .95); de.maehe(ziel, 1.3)
 		for m: int in o: var k: int = Welt.ROHVON.get(m, m); gegraben += o[m] * 2; lager[k] = lager.get(k, 0) + o[m] * 2
@@ -504,6 +523,7 @@ func _saug(dt: float, a: Vector3, r: Vector3, mu: Vector3) -> void:
 func _process(dt: float) -> void:
 	dt = minf(dt, .05); t += dt; _lupe = lerpf(_lupe, dt, .05)
 	if stand == "titel":
+		wild.schritt(dt, 3500)
 		var a := t * .07 + .5; tcam.position = Vector3(cos(a) * 38, 19 + sin(t * .2), sin(a) * 38); tcam.look_at(Vector3(0, 6.2, 0)); himmel.position = tcam.position
 	else:
 		if stand == "spiel":
@@ -514,20 +534,41 @@ func _process(dt: float) -> void:
 		else: sp.will = Vector2.ZERO; Sfx.loop("saug", false); Sfx.loop("spruehen", false)
 		sp.links = -1.0 if einst.links else 1.0; sp.benutzt = spruehen or saugen; sp.schritt(dt); himmel.position = sp.position; _umfeld(dt); _platz(dt); _pr += dt
 		if _pr > .5: _pr = 0; au.pruefe()
-		rennen.schritt(dt); wetter.schritt(dt); au.schritt(dt); sich += dt; if sich > 20 and w.fertig() and jobs.is_empty(): sich = 0; _sichere()
+		rennen.schritt(dt); wetter.schritt(dt); au.schritt(dt); sich += dt; if sich > 20 and jobs.is_empty(): sich = 0; _sichere()
 		if t > 5 and einst.grafik == 0 and not "--test" in OS.get_cmdline_user_args():
 			_lahm = _lahm + dt if _lupe > 1 / 40.0 else maxf(0, _lahm - dt)
 			if _lahm > 2.5 and stufe < 3: stufe += 1; _lahm = 0; _fit()
-	var tb := Time.get_ticks_usec(); _baue(); w.rechne(maxi(1500, 4500 - (Time.get_ticks_usec() - tb)));      # zusammen höchstens etwa 4,5 ms je Bild
+	var tb := Time.get_ticks_usec(); _baue(); if stand != "titel" and jobs.is_empty(): _reise(dt)
+	w.rechne(maxi(1500, 4500 - (Time.get_ticks_usec() - tb)));      # zusammen höchstens etwa 4,5 ms je Bild
 	_mische(dt); _funken(dt); konfetti -= dt
 	if info.get("werte", false) and Engine.get_process_frames() % 20 == 0: JavaScriptBridge.eval("window.dollopWerte=" + werte())
 	var ich := sp.position if stand != "titel" else Vector3(0, 14, 0); de.schritt(dt, ich, nacht); for x in leute: x.schritt(dt, w, ich)
 	_licht(dt)
 	if w.tief.size() and w.fertig():
 		for z: int in w.tief.keys().slice(0, 4): _tiefe(z); w.tief.erase(z)
-		if w.tief.is_empty(): _tief_t.update(_tief)
+		if w.tief.is_empty(): _tief_t.update(w.tiefe)
+## Das Fenster der Welt läuft mit. Rechenzeit teilt es sich mit dem Bauen
+func _reise(dt: float) -> void:
+	var v := (sp.position - _vor) / maxf(dt, .001); _vor = sp.position; if v.length() > 60: v = Vector3.ZERO
+	if _reiseziel != null: if hud.vorhang < 1.7: _reise_an()
+	w.stroeme(sp.position, v, 2600); if w.tief_neu: w.tief_neu = false; _tief_t.update(w.tiefe); (meer.material_override as ShaderMaterial).set_shader_parameter("ecke", Vector2(Welt.O.x, Welt.O.z))
+	meer.position.x = sp.position.x; meer.position.z = sp.position.z; de.gras.schritt(dt, sp.position); de.gras.mat.set_shader_parameter("du", sp.position)
+	wild.schritt(dt, 1500)
+## Fahne auf einer Insel: dorthin kann man über die Karte zurück
+func fahne(q: Vector2i) -> Variant:
+	for m: Dictionary in de.moebel: if m.art == "fahne" and Archipel.feld(m.p.x, m.p.z) == q: return m.p
+	return null
+var _reiseziel: Variant = null
+func reise_zu(q: Vector2i) -> void:
+	var z: Variant = Vector3(7, 0, 11.8) if q == Vector2i.ZERO else fahne(q); if z == null: return
+	buch_zu(); hud.vorhang = 2.0; _reiseziel = z; Sfx.play("tut", -6)
+func _reise_an() -> void:
+	var z: Vector3 = _reiseziel; _reiseziel = null; if sp.faehrt: sp.faehrt = null
+	while jobs.size(): _baue()
+	w.sofort(z, true); var b: Variant = w.strahl(Vector3(z.x, 24, z.z) if z.y == 0 else z + Vector3(1.2, 2.0, 1.2), Vector3.DOWN, 24.0); sp.position = (b if b != null else z + Vector3(0, 1, 0)) + Vector3(0, .15, 0); sp.v = Vector3.ZERO; _vor = sp.position; hud.vorhang = 1.2
 ## Beerenblasen: platt fahren oder dagegen hüpfen
 func _platz(dt: float) -> void:
+	if not Welt.drin(Vector3.ZERO, 20): return
 	var f := sp.faehrt != null and sp.faehrt != de.kahn
 	for p in de.blasen_schritt(dt, t, au.nr == 10 or au.vorbei(10), sp.position + Vector3(0, -.6, 0) + (sp.faehrt.vorn() if f else Vector3(0, 1.4, 0)), 3.0 if f else 1.7):
 		taschen.saft += 1; hud.sage(["Platsch! Eine Beere!", "Und noch eine!", "Blubb!", "Volltreffer!"][de.geplatzt % 4]); Sfx.play("plopp", 0, .7 + de.geplatzt % 5 * .12); Sfx.play("matsch", -8, 1.5); sp.ruck = .4; brumm(35); au.erfolg("blasen", de.geplatzt)
@@ -535,16 +576,17 @@ func _platz(dt: float) -> void:
 ## Fahrzeuge in der Nähe, Lava, Stupser, höchster Bau
 func _umfeld(dt: float) -> void:
 	_nah = (sp.position.distance_to(de.mischer.position) < 4.6 if not sp.faehrt else sp.faehrt == de.mischer); _nah_f = null
+	if not _nah and not sp.faehrt: _nah = de.moebel.any(func(m: Dictionary) -> bool: return m.art == "topf" and m.p.distance_to(sp.position) < 3.4)
 	for f in wagen(): if f.art == "flitzer" or (f == de.kahn and au.vorbei(6)) or (f == de.mischer and au.vorbei(9)): if sp.position.distance_to(f.position) < (4.2 if f == de.mischer else 3.6 if f == de.kahn else 1.8 + maxf(f.lang, f.breit)) and (_nah_f == null or f.position.distance_to(sp.position) < _nah_f.position.distance_to(sp.position)): _nah_f = f
 	if sp.faehrt == null and de.heiss(sp.position): sp.v.y = 12; sp.steht = false; sp.v.x *= -.6; sp.v.z *= -.6; sp.ruck = 1; hud.blitz = .25; hud.sage("Heiß! Heiß! Heiß!"); Sfx.play("zisch")
 	var fz := sp.faehrt if sp.faehrt else de.mischer
 	if absf(fz.tempo) > 1.5 and fz.art != "kahn": for x in leute: var d := x.position - fz.position; d.y = 0; if d.length() < .5 + fz.lang and x.platz.is_empty(): x.stups = d.normalized() * (3 + absf(fz.tempo) * .6); x.jubel = .5; x.satz = ["He!", "Hoppla!", "Bremse links!"][randi() % 3]; x.satz_t = 1.6
-	if sp.faehrt and sp.faehrt.art == "flitzer" and sp.faehrt.bau.haupt == Welt.REGEN and absf(sp.faehrt.tempo) > 3: funke(sp.faehrt.position - sp.faehrt.vorn() * sp.faehrt.lang + Vector3(randf_range(-.6, .6), .5, randf_range(-.6, .6)), Vector3(0, 1.5, 0), [Welt.GUMMI, Welt.LEUCHT, Welt.KERAMIK, Welt.TURBO, Welt.MOOS][randi() % 5], 1.2)
+	if sp.faehrt and sp.faehrt.art == "flitzer" and Welt.kann(sp.faehrt.bau.haupt, Welt.REGEN) and absf(sp.faehrt.tempo) > 3: funke(sp.faehrt.position - sp.faehrt.vorn() * sp.faehrt.lang + Vector3(randf_range(-.6, .6), .5, randf_range(-.6, .6)), Vector3(0, 1.5, 0), [Welt.GUMMI, Welt.LEUCHT, Welt.KERAMIK, Welt.TURBO, Welt.MOOS][randi() % 5], 1.2)
 	for f in wagen(): if f != sp.faehrt and (absf(f.tempo) > .05 or f.luft or (f.position.distance_to(sp.position) < 14 and (f == de.kahn or Engine.get_process_frames() % 8 == 0))): f.schritt(dt, 0, 0)      # stehende Wagen nur ab und zu prüfen
 	Sfx.loop("motor", sp.faehrt != null, -20 + minf(8, absf(sp.faehrt.tempo) * .6) if sp.faehrt else -20)
 	if au.vorbei(14): de.lava_kalt = move_toward(de.lava_kalt, 1, dt * .3)
 	de.lava_mat.set_shader_parameter("kalt", de.lava_kalt)
-	if sp.steht and w.stoff(sp.position - Vector3(0, .1, 0)) in [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]: au.erfolg("turm", sp.position.y - Welt.WASSER)
+	if sp.steht and Welt.GEB[w.stoff(sp.position - Vector3(0, .1, 0))]: au.erfolg("turm", sp.position.y - Welt.WASSER)
 func steig() -> void:
 	if sp.faehrt:
 		var f := sp.faehrt; var q := Vector3(cos(f.gier), 0, -sin(f.gier)); sp.faehrt = null; var best := f.position + Vector3(0, 2.6, 0)
@@ -578,7 +620,7 @@ func _licht(dt: float) -> void:
 	if absf(wetter.regen - _rz) > .002: _rz = wetter.regen; (himmel.material_override as ShaderMaterial).set_shader_parameter("regen", _rz); _nz = -1
 	if absf(nacht - _nz) < .002 and so == _soz and _mmat.size() + eigene.size() == _mz: _lampen(); return      # nichts geändert: Karte in Ruhe lassen
 	_nz = nacht; _soz = so; _mz = _mmat.size() + eigene.size()
-	for m: ShaderMaterial in _mmat.values() + Welt._lose + [w.fest, w.glas, de.mat, de.pmat, de.halme[0].material_override, de.halme[1].material_override, de.halme[2].material_override, sp.kugel.material_override, himmel.material_override, meer.material_override]: m.set_shader_parameter("nacht", nacht); m.set_shader_parameter("sonne", so); m.set_shader_parameter("dunst", du)
+	for m: ShaderMaterial in _mmat.values() + Welt._lose + [w.fest, w.glas, de.mat, de.pmat, de.gras.mat, wild._mat, sp.kugel.material_override, himmel.material_override, meer.material_override]: m.set_shader_parameter("nacht", nacht); m.set_shader_parameter("sonne", so); m.set_shader_parameter("dunst", du)
 	_lampen()
 var _nz := -1.0
 var _rz := -1.0

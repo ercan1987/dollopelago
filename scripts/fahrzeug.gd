@@ -46,7 +46,7 @@ func schritt(dt: float, gas: float, lenk: float) -> void:
 func _kahn(dt: float, gas: float, lenk: float) -> void:
 	tempo = move_toward(tempo, gas * (11.0 if gas > 0 else 5.0), dt * (6 if gas else 2.5)); gier -= lenk * dt * clampf(absf(tempo) * .35, .25, 1.3); var n := position + vorn() * tempo * dt; var s := signf(tempo); var frei := true
 	for q: float in [-.7, 0.0, .7]: if w.abstand(Vector3(n.x, Welt.WASSER + .1, n.z) + vorn() * 1.7 * s + vorn().cross(Vector3.UP) * q) < .15: frei = false
-	if frei: position.x = clampf(n.x, -49, 49); position.z = clampf(n.z, -49, 49); strecke += absf(tempo) * dt
+	if frei and Welt.drin(n, 3): position.x = n.x; position.z = n.z; strecke += absf(tempo) * dt
 	elif absf(tempo) > 1: rumms = 1; tempo *= -.35; Sfx.play("landen", -6)
 	else: tempo = 0
 	var t := Time.get_ticks_msec() * .001; position.y = Welt.WASSER - .12 + sin(t * 1.6 + position.x * .3) * .07; rotation = Vector3(-tempo * .012 + sin(t * 1.3) * .02, gier, sin(t * 1.1) * .03 + lenk * tempo * .012)
@@ -54,11 +54,11 @@ func huepf() -> bool:
 	if luft and not nass: return false
 	vy = P.sprung if P.sprung > 0 else 7.0; position.y += .06; luft = true; return true
 func _mischer(dt: float, gas: float, lenk: float) -> void:
-	var stoff := w.stoff(position + Vector3(0, -.15, 0)); var turbo := stoff == Welt.TURBO and not luft; var mitte: Variant = w.strahl(position + Vector3(0, 1.0, 0), Vector3.DOWN, 6.0); nass = position.y < Welt.WASSER - .5 and (mitte == null or mitte.y < SCHWIMM + .05)
-	var voll: float = (maxf(22.0, P.voll + 6) if turbo else P.nass if nass else P.voll) if gas > 0 else 5.0; var grip: float = P.haft * (.12 if stoff == Welt.SEIFE and not luft else 1.0) * lerpf(1.0, .7, regen)
+	var stoff := w.stoff(position + Vector3(0, -.15, 0)); var turbo := Welt.kann(stoff, Welt.TURBO) and not luft; var mitte: Variant = w.strahl(position + Vector3(0, 1.0, 0), Vector3.DOWN, 6.0); nass = position.y < Welt.WASSER - .5 and (mitte == null or mitte.y < SCHWIMM + .05)
+	var voll: float = (maxf(22.0, P.voll + 6) if turbo else P.nass if nass else P.voll) if gas > 0 else 5.0; var grip: float = P.haft * (.12 if Welt.kann(stoff, Welt.SEIFE) and not luft else 1.0) * lerpf(1.0, .7, regen)
 	if not luft or P.fall < 10: tempo = move_toward(tempo, gas * voll, dt * (26.0 if turbo else P.zug + 3.5 if gas * tempo < 0 or absf(tempo) > voll else P.zug if gas else 4.0 * minf(1, grip + .1)))
 	gier -= lenk * dt * clampf(tempo * .28, -1.5, 1.5) * (1.25 if grip < .5 else 1.0); _kurs = gier if grip > .95 or absf(tempo) < .5 else lerp_angle(_kurs, gier, minf(1, dt * 9 * grip))
-	var f := vorn(); var r := Vector3(f.z, 0, -f.x); var zu := Vector3(sin(_kurs), 0, cos(_kurs)); var n := position + zu * tempo * dt; var s := signf(tempo) if tempo != 0 else 1.0; var frei := absf(n.x) < 49 and absf(n.z) < 49
+	var f := vorn(); var r := Vector3(f.z, 0, -f.x); var zu := Vector3(sin(_kurs), 0, cos(_kurs)); var n := position + zu * tempo * dt; var s := signf(tempo) if tempo != 0 else 1.0; var frei := Welt.drin(n, 3)
 	# Vor der Stoßstange: alles bis zu einer Rampe von etwa 35 Grad nimmt er mit
 	for q: float in [-breit * .9, 0.0, breit * .9]:
 		var b: Variant = w.strahl(n + zu * (lang + .4) * s + r * q + Vector3(0, P.steig + .6, 0), Vector3.DOWN, 4.2 + P.steig)
@@ -72,7 +72,7 @@ func _mischer(dt: float, gas: float, lenk: float) -> void:
 	var m: float = maxf((H[0] + H[1] + H[2] + H[3]) / 4, minf((H[0] + H[3]) / 2, (H[1] + H[2]) / 2)); vy -= P.fall * dt; var y := position.y + vy * dt
 	if y <= m + .02:
 		if luft and vy < -5: rumms = 1; Sfx.play("rumms", -6)
-		var gummi: bool = (stoff == Welt.GUMMI and vy < -4) or (P.sprung > 10 and vy < -6); var steig := (m - position.y) / maxf(dt, .001); position.y = lerpf(position.y, m, minf(1, dt * 16)); vy = -vy * (.8 if stoff == Welt.GUMMI else .45) if gummi else clampf(steig, 0, 7) * .85 if tempo > 6 else 0.0; luft = gummi
+		var gummi: bool = (Welt.kann(stoff, Welt.GUMMI) and vy < -4) or (P.sprung > 10 and vy < -6); var steig := (m - position.y) / maxf(dt, .001); position.y = lerpf(position.y, m, minf(1, dt * 16)); vy = -vy * (.8 if Welt.kann(stoff, Welt.GUMMI) else .45) if gummi else clampf(steig, 0, 7) * .85 if tempo > 6 else 0.0; luft = gummi
 	else: position.y = y; luft = position.y > m + .25
 	if not luft: _neig = _neig.lerp(Vector2(atan2((H[2] + H[3] - H[0] - H[1]) / 2, radv - radh), atan2((H[1] + H[3] - H[0] - H[2]) / 2, breit * 2)), minf(1, dt * 9))
 	rotation = Vector3(clampf(_neig.x, -.7, .7), gier, clampf(_neig.y, -.5, .5) + lenk * tempo * .008)
@@ -81,7 +81,7 @@ func _mischer(dt: float, gas: float, lenk: float) -> void:
 
 ## Aus einer Vorlage ein Fahrzeug machen. richtung: Blickrichtung, dorthin zeigt danach die Schnauze
 static func flitzer(welt: Welt, v: Dictionary, richtung: float, mat: Material) -> Fahrzeug:
-	var o := Fahrzeug.new(); o.art = "flitzer"; o.w = welt; o.bau = v; o.gier = richtung; o._kurs = richtung; o.ganz = roundf(richtung / (PI / 2)) * PI / 2; o.P = o.P.duplicate(); o.P.sprung = 7.0; o.P.merge(EIGEN.get(v.haupt, EIGEN[Welt.BETON])[1], true)
+	var o := Fahrzeug.new(); o.art = "flitzer"; o.w = welt; o.bau = v; o.gier = richtung; o._kurs = richtung; o.ganz = roundf(richtung / (PI / 2)) * PI / 2; o.P = o.P.duplicate(); o.P.sprung = 7.0; o.P = _gefuehl(v.haupt, o.P)
 	# Umriss in Fahrtrichtung messen
 	var g: int = v.g; var h: int = v.h; var ha := g / 2; var dr := Basis(Vector3.UP, -o.ganz); var lo := Vector3(99, 99, 99); var hi := -lo; var mitte_h := 0.0; var P_: Array[Vector3] = []
 	for y in h: for z in g: for x in g: if v.s[x + z * g + y * g * g] < 128: var p := dr * (Vector3(x - ha, y - 1, z - ha) * Welt.V); lo = lo.min(p); hi = hi.max(p); P_.append(p)
@@ -103,4 +103,11 @@ static func flitzer(welt: Welt, v: Dictionary, richtung: float, mat: Material) -
 	var rm := b.mesh()
 	for z: float in [o.radv, o.radh]: var a := MeshInstance3D.new(); a.mesh = rm; a.material_override = mat; a.position = Vector3(0, rr, z); o.add_child(a); o.achsen.append(a)
 	return o
-func fahrname() -> String: return EIGEN[bau.haupt][0] if bau and EIGEN.has(bau.haupt) else "Flitzer"
+func fahrname() -> String: return ("%s aus %s" % [EIGEN[Welt.TEILE[bau.haupt][-1]][0], Welt.NAME[bau.haupt]] if Welt.gemischt(bau.haupt) else EIGEN[bau.haupt][0]) if bau and (EIGEN.has(bau.haupt) or Welt.gemischt(bau.haupt)) else "Flitzer"
+## Mischungen fahren wie alles, was in ihnen steckt: von jedem Stoff das Beste
+static func _gefuehl(m: int, P: Dictionary) -> Dictionary:
+	var L: Array = Welt.TEILE[m] if Welt.gemischt(m) else [m if EIGEN.has(m) else Welt.BETON]; var o := P.duplicate()
+	for g: int in L:
+		var e: Dictionary = EIGEN[g][1]
+		for k: String in e: o[k] = e[k] if L.size() == 1 else minf(o[k], e[k]) if k in ["haft", "fall"] else maxf(o[k], e[k])
+	return o

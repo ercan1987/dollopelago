@@ -14,6 +14,7 @@ var stups := Vector3.ZERO          # vom Mischer weggeschubst
 var tut := {}                     # schaut sich gerade etwas an oder sitzt (Auftraege._leben)
 var huepft := false               # Trampolin
 var platz := {}                   # Möbelstück, auf dem jemand sitzt oder liegt
+var wild: Variant = null          # Feld der fernen Insel, auf der er wohnt
 var wunsch := {}                  # {m: Material, n: Menge, text}
 var _t := randf() * 9
 var _leib := MeshInstance3D.new()
@@ -47,7 +48,7 @@ func steh_auf() -> void:
 	huepft = false; if platz.is_empty(): return
 	position += Basis(Vector3.UP, platz.d) * Vector3(1.0, .1, 0); rotation = Vector3(0, rotation.y, 0); platz = {}
 func schritt(dt: float, w: Welt, du: Vector3) -> void:
-	satz_t -= dt
+	satz_t -= dt; if not Welt.drin(position): return
 	if stups.length() > .1:
 		if w.abstand(position + stups * dt * 3 + Vector3(0, .9, 0)) > .3: position += stups * dt
 		stups = stups.lerp(Vector3.ZERO, minf(1, dt * 3))
@@ -84,9 +85,9 @@ func schritt(dt: float, w: Welt, du: Vector3) -> void:
 		else:
 			_y = 0; position.y = lerpf(position.y, b, minf(1, dt * 14))
 			if h != null and tut:
-				var st := w.stoff(Vector3(position.x, b - .1, position.z)); var n := w.normale(Vector3(position.x, b, position.z)) if st == Welt.SEIFE else Vector3.UP
-				if huepft and st == Welt.GUMMI: _y = randf_range(5.0, 7.5); position.y = b + .07; jubel = .8; rotation.y += randf_range(-1, 1)
-				elif st == Welt.SEIFE and n.y < .97 and w.abstand(position + Vector3(n.x, .9, n.z)) > .3: position += Vector3(n.x, 0, n.z) * dt * 9; jubel = .3
+				var st := w.stoff(Vector3(position.x, b - .1, position.z)); var n := w.normale(Vector3(position.x, b, position.z)) if Welt.kann(st, Welt.SEIFE) else Vector3.UP
+				if huepft and Welt.kann(st, Welt.GUMMI): _y = randf_range(5.0, 7.5); position.y = b + .07; jubel = .8; rotation.y += randf_range(-1, 1)
+				elif Welt.kann(st, Welt.SEIFE) and n.y < .97 and w.abstand(position + Vector3(n.x, .9, n.z)) > .3: position += Vector3(n.x, 0, n.z) * dt * 9; jubel = .3
 	var hu := absf(sin(_t * 8)) * .35 if jubel > 0 else absf(sin(_t * 9)) * .06 if geht else 0.0; _leib.position.y = hu; _leib.rotation.z = sin(_t * 9) * .09 if geht else 0.0; _leib.scale = Vector3(1 - sin(_t * 2.3) * .012, 1 + sin(_t * 2.3) * .02 + (sin(_t * 17) * .025 if redet > 0 else 0.0), 1)
 	for i in 2:
 		var s := -1.0 if i == 0 else 1.0; _fuss[i].position.y = hu + (maxf(0, sin(_t * 9 + i * PI)) * .1 if geht else 0.0); _fuss[i].position.z = cos(_t * 9 + i * PI) * .12 if geht else 0.0; _arm[i].position.y = .68 + hu

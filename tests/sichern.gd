@@ -18,7 +18,12 @@ func _ready() -> void:
 	# Stand vom 25.12. morgens: alte Reihenfolge der Aufträge
 	var k := ConfigFile.new(); k.load("user://insel2.cfg"); k.erase_section_key("s", "ord"); k.set_value("s", "auftrag", 10); k.set_value("s", "frei", 4); k.save("user://insel2.cfg"); g.queue_free(); await get_tree().process_frame; await get_tree().process_frame; g = load("res://scenes/main.tscn").instantiate(); add_child(g); await get_tree().process_frame
 	print(("OK " if g.auftrag == 11 and g.formen_frei == 9 else "FEHLER ") + "Alte Auftragsreihenfolge übernommen"); if g.auftrag != 11 or g.formen_frei != 9: f += 1
-	DirAccess.remove_absolute("user://insel2.dat"); DirAccess.remove_absolute("user://insel2.cfg")
+	# Auf einer fernen Insel speichern und dort weiterspielen
+	var I := g.w.arch.insel(Vector2i(-1, 0)); g.w.sofort(Vector3(I.m.x, 12, I.m.y)); var wo := Vector3(I.m.x, g.w.boden(I.m.x, I.m.y) + .2, I.m.y); g.sp.position = wo; var hm := Welt.knete(Welt.HONIG, Welt.GUMMI); g.lager[hm] = 5000; g.mat = hm; g.stand = "spiel"; g.jobs.append(g._job("kuppel", wo, wo, .37, 3.0)); while g.jobs.size(): g._baue()
+	g.wild.besucht[Vector2i(-1, 0)] = 1; g.wild.truhen_auf["-1,0,0"] = true; var hn := g.menge(wo, 5, hm); g._sichere(); g.queue_free(); await get_tree().process_frame; await get_tree().process_frame; g = load("res://scenes/main.tscn").instantiate(); add_child(g); await get_tree().process_frame; g.los(); for i in 30: await get_tree().process_frame
+	var da: bool = g.sp.position.distance_to(wo) < 1.5 and hn > 200 and g.menge(wo, 5, hm) == hn and g.wild.besucht.size() == 1 and g.wild.truhen_auf.size() == 1; print(("OK " if da else "FEHLER ") + "Ferne Insel gespeichert: %d von %d, steht bei %s" % [g.menge(wo, 5, hm), hn, g.sp.position]); if not da: f += 1
+	g.w.sofort(Vector3(0, 8, 0)); da = g.menge(Vector3(5, 7, 4), 5, Welt.BETON) > n * .95; print(("OK " if da else "FEHLER ") + "Heimatinsel danach unverändert"); if not da: f += 1
+	DirAccess.remove_absolute("user://insel2.dat"); DirAccess.remove_absolute("user://insel2.cfg"); DirAccess.remove_absolute("user://welt.dat")
 	# Alter Spielstand der kleinen Insel (Datei per --alt=Pfad)
 	for a in OS.get_cmdline_user_args():
 		if not a.begins_with("--alt="): continue

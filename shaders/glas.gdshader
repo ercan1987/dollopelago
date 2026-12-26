@@ -8,6 +8,7 @@ void fragment() {
 	float r = pow(1.0 - clamp(dot(normalize(VIEW), normalize(NORMAL)), 0.0, 1.0), 2.0);
 	vec3 n = normalize(wn);
 	float g = smoothstep(0.93, 0.98, dot(n, normalize(vec3(0.4, 0.8, 0.45)))) + smoothstep(0.05, 0.0, abs(dot(n, normalize(vec3(0.7, -0.3, 0.6))) - 0.2)) * 0.25;
-	ALBEDO = mix(mix(vec3(0.62, 0.93, 0.95), vec3(1.0), r * 0.6 + g), vec3(0.35, 0.45, 0.75), nacht * 0.6);
-	ALPHA = clamp(0.20 + r * 0.6 + g * 0.5, 0.0, 0.9);
+	float bunt = smoothstep(0.02, 0.12, distance(COLOR.rgb, vec3(0.659, 0.902, 0.918)));      // gefärbtes Glas aus Mischungen
+	ALBEDO = mix(mix(mix(vec3(0.62, 0.93, 0.95), COLOR.rgb * 0.95, bunt), vec3(1.0), r * 0.5 + g), vec3(0.35, 0.45, 0.75), nacht * 0.6);
+	ALPHA = clamp(0.20 + bunt * 0.28 + r * 0.6 + g * 0.5, 0.0, 0.9);
 }

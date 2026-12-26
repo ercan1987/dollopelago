@@ -4,7 +4,8 @@ extends RefCounted
 ## gekürzt auf 13 Stufen je Zelle, dazu ein lernender Bereichskodierer. Hin und zurück läuft dieselbe Schleife
 const L := 6
 const STUFE := 40.0 / L
-const FASSUNG := 2               # 1: ohne Fahrzeuge und Rennen, wird weiter gelesen
+const FASSUNG := 3               # 1: ohne Fahrzeuge und Rennen, 2: ohne Mischungen aus Mischungen. Beide werden weiter gelesen
+var fassung := FASSUNG
 var aus := false                  # true = auspacken
 var ende := false                 # über das Ende hinaus gelesen
 var _p := PackedInt32Array()
@@ -22,7 +23,12 @@ const C_B := 1300
 const C_Z := 1330
 const C_G := 1400                 # Fahrzeuge
 const C_S := 1640                 # Rennspur
-func _init() -> void: _p.resize(1900); _p.fill(2048)
+const C_N := 1900                # gleicher Stoff wie nebenan?
+const C_X := 1940                # sonst: Nummer des Stoffs, acht Bit
+func _init() -> void: _p.resize(2200); _p.fill(2048)
+func stoff(vor: int, v: int) -> int:
+	if fassung < 3: return mini(baum(C_M + vor * 32, v, 5), 21)
+	return baum(C_X, v, 8) if bit(C_N + mini(vor, 31), int(v != vor)) else vor
 func bit(c: int, b: int) -> int:
 	var p := _p[c]; var g := (_rng >> 12) * p
 	if aus: b = 0 if _code < g else 1
@@ -59,7 +65,7 @@ static func stufe(s: int) -> int: var q := clampi(roundi((s - 128) / STUFE), -L,
 func welt(w: Welt, bS: PackedByteArray, bM: PackedByteArray) -> void:
 	var N := Welt.N; var NN := Welt.NN; var B := Welt.B; var liste: Array[int] = []; var aend := {}
 	if not aus:
-		var k := w._geaendert.keys(); for b: int in w._offen: if not w._geaendert.has(b): k.append(b)
+		var k := w._geaendert.keys().filter(func(b: int) -> bool: return b < 65536); for b: int in w._offen: if not w._geaendert.has(b): k.append(b)
 		k.sort()
 		for b: int in k:
 			var x0 := b % B * 8; var z0 := (b / B) % B * 8; var y0 := b / (B * B) * 8; var da := PackedByteArray(); da.resize(512); var n := 0
@@ -90,19 +96,19 @@ func welt(w: Welt, bS: PackedByteArray, bM: PackedByteArray) -> void:
 			if aus: w.S[i] = clampi(roundi(128 + t * STUFE), 0, 255)
 			if t < 0:
 				var m := Mn[i - 1] if a < 0 else Mn[i - NN] if u < 0 else Mn[i - N] if v < 0 else 0
-				m = mini(baum(C_M + m * 32, 0 if aus else w.M[i], 5), Welt.FARBE.size() - 1); Mn[i] = m; if aus: w.M[i] = m
+				m = stoff(m, 0 if aus else w.M[i]); Mn[i] = m; if aus: w.M[i] = m
 	if aus:
 		for b: int in liste:
 			var a := Vector3i(b % B * 8, b / (B * B) * 8, (b / B) % B * 8); w.glaette(a - Vector3i.ONE * 2, a + Vector3i.ONE * 9); w._offen[b] = true; w._melde(a, a + Vector3i.ONE * 7)
 func _d(D: PackedByteArray, bS: PackedByteArray, i: int) -> int: return D[i] - L - 1 if D[i] else stufe(bS[i])
 
 ## Alles andere: Möbel, Lichter, Bewohner, Standort
-func rest(d: Dictionary, fassung := FASSUNG) -> void:
+func rest(d: Dictionary) -> void:
 	d.pos = _ort(d.get("pos", Vector3.ZERO)); d.dreh = zahl(int(wrapf(d.get("dreh", 0.0), 0, TAU) / TAU * 255), 8) / 255.0 * TAU
 	var M: Array = d.get("moebel", []); var n := zahl(mini(M.size(), 255), 8)
 	if aus: M = []
 	for i in n:
-		var e: Array = M[i] if not aus else [0, 0, Vector3.ZERO, 0.0]; var f := [zahl(e[0], 4), zahl(e[1], 5), _ort(e[2]), zahl(int(roundf(wrapf(e[3], 0, TAU) / TAU * 16)) & 15, 4) / 16.0 * TAU]; if aus and not ende: M.append(f)
+		var e: Array = M[i] if not aus else [0, 0, Vector3.ZERO, 0.0]; var f := [zahl(e[0], 4), zahl(e[1], 8 if fassung > 2 else 5), _ort(e[2]), zahl(int(roundf(wrapf(e[3], 0, TAU) / TAU * 16)) & 15, 4) / 16.0 * TAU]; if aus and not ende: M.append(f)
 	d.moebel = M; var A: Array = d.get("licht", []); n = zahl(mini(A.size(), 63), 6)
 	if aus: A = []
 	for i in n: var p := _ort(A[i] if not aus else Vector3.ZERO); if aus: A.append(p)
@@ -126,7 +132,7 @@ func _gitter(v: Dictionary) -> Dictionary:
 		var q := baum(C_G + (clampi(roundi((a + b - ab + c) * .5), -L, L) + L) * 16, 0 if aus else stufe(s[i]) + L, 4) - L; Q[i] = q
 		if ende: return {}
 		if aus and q < L: s[i] = clampi(roundi(128 + q * STUFE), 0, 254)
-		if q < 0: letzt = mini(baum(C_M + letzt * 32, 0 if aus else m[i], 5), Welt.FARBE.size() - 1); m[i] = letzt if aus else m[i]; n[letzt] = n.get(letzt, 0) + 1
+		if q < 0: letzt = stoff(letzt, 0 if aus else m[i]); m[i] = letzt if aus else m[i]; n[letzt] = n.get(letzt, 0) + 1
 	if not aus: return v
 	if n.is_empty(): return {}
 	return {"g": g, "h": h, "s": s, "m": m, "n": n, "haupt": n.keys().reduce(func(o: int, k: int) -> int: return k if n[k] > n[o] else o, n.keys()[0])}
@@ -151,7 +157,12 @@ static func kennung(bS: PackedByteArray) -> int:
 	for i in range(0, bS.size(), 997): h = (h * 31 + bS[i]) & 0xFFFF
 	return h
 static func packen(w: Welt, d: Dictionary) -> String:
-	var u := Welt.start(); var t := Teilen.new(); t.welt(w, u[0], u[1]); t.rest(d); for i in 5: t._schieb()
+	var u := Welt.start(); var t := Teilen.new(); w.sammle(); var q := w
+	if Welt.ecke != Vector2i.ZERO:      # unterwegs: die Heimatinsel aus Startinsel und Änderungen zusammensetzen
+		q = Welt.new(); q.S = u[0].duplicate(); q.M = u[1].duplicate(); for k: int in w._geaendert: if k < 65536: q._geaendert[k] = w._geaendert[k]; q._schreib(k, w._geaendert[k])
+	t.welt(q, u[0], u[1])
+	if q != w: q.free()
+	t.rest(d); for i in 5: t._schieb()
 	var k := kennung(u[0]); var o := PackedByteArray([FASSUNG, k & 255, k >> 8]); o.append_array(t._o.slice(1)); var p := _pruef(o, o.size()); o.append(p & 255); o.append(p >> 8)
 	return Marshalls.raw_to_base64(o).replace("+", "-").replace("/", "_").rstrip("=")
 ## Rückgabe: Beschreibung der Insel oder ein Text, warum es nicht ging
@@ -161,6 +172,6 @@ static func auspacken(w: Welt, s: String) -> Variant:
 	var b := Marshalls.base64_to_raw(s); var n := b.size() - 2; if n < 8: return "Der Link ist unvollständig"
 	if _pruef(b, n) != b[n] | b[n + 1] << 8: return "Der Link ist unvollständig"
 	if b[0] < 1 or b[0] > FASSUNG or b[1] | b[2] << 8 != kennung(w.S): return "Diese Insel stammt aus einer anderen Fassung"
-	var t := Teilen.new(); t.aus = true; t._o = b.slice(3, n); for i in 4: t._code = t._code << 8 | t._byte()
-	t.welt(w, w.S.duplicate(), w.M.duplicate()); var d := {}; if not t.ende: t.rest(d, b[0])
+	var t := Teilen.new(); t.aus = true; t.fassung = b[0]; t._o = b.slice(3, n); for i in 4: t._code = t._code << 8 | t._byte()
+	t.welt(w, w.S.duplicate(), w.M.duplicate()); var d := {}; if not t.ende: t.rest(d)
 	return d if not t.ende else "Der Link ist beschädigt"

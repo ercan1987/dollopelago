@@ -24,6 +24,11 @@ func _ready() -> void:
 	soll("Leere Stelle gibt keine Vorlage", w.kopiere(Vector3(-2, 7, -12), 2.0) == null)
 	# Alter Link (Fassung 1) wird weiter gelesen
 	var al := Welt.new(); al.laden("res://assets/welt/insel.bin"); var ad: Variant = Teilen.auspacken(al, FileAccess.get_file_as_string("res://tests/daten/link1.txt").strip_edges()); soll("Link der ersten Fassung lesbar", ad is Dictionary and ad.wagen.is_empty() and ad.rennen.is_empty())
+	var a2 := Welt.new(); a2.laden("res://assets/welt/insel.bin"); var a3 := Welt.new(); a3.laden("res://assets/welt/insel.bin"); a3.stand_laden("res://tests/daten/voll.dat"); var d2: Variant = Teilen.auspacken(a2, FileAccess.get_file_as_string("res://tests/daten/link2.txt").strip_edges()); var ne := 0; for i in a2.S.size(): if (a2.S[i] < 128) != (a3.S[i] < 128) or (a2.S[i] < 128 and a2.M[i] != a3.M[i]): ne += 1
+	soll("Link der zweiten Fassung lesbar (%d Zellen anders als der Spielstand, das ist die Kuppel)" % ne, d2 is Dictionary and d2.wagen.size() == 1 and d2.rennen.spur.size() == 100 and d2.moebel.size() == 1 and ne < 1500)
+	# Neue Stoffe aus zwei und drei Zutaten überleben den Link
+	var ns := Welt.new(); ns.laden("res://assets/welt/insel.bin"); for j in 3: var o := (Vector3(-6 + j * 5, ns.boden(-6 + j * 5, 5), 5) - Welt.O) / Welt.V; ns.auftrag("kuppel", o, o, .37 / Welt.V, 2.0 / Welt.V, [30, 150, 241][j], int(o.y - 8), int(o.y + 10))
+	var nr := Welt.new(); nr.laden("res://assets/welt/insel.bin"); var nd: Variant = Teilen.auspacken(nr, Teilen.packen(ns, {"moebel": [[10, 200, Vector3(4, 6.5, 3), 0.0]]})); soll("Mischstoffe im Link: %d %d %d" % [nr.M.count(30), nr.M.count(150), nr.M.count(241)], nd is Dictionary and nd.moebel[0][1] == 200 and nr.M.count(150) > 200 and nr.M.count(241) > 100)
 	# Fahrzeug und Rennen im Link
 	var sp := PackedVector3Array(); for i in 300: sp.append(Vector3(sin(i * .05) * 12, 7 + sin(i * .3), cos(i * .05) * 12))
 	var x := Welt.new(); x.laden("res://assets/welt/insel.bin"); var leer := Teilen.packen(x, {}); var lk := Teilen.packen(x, {"wagen": [[v, Vector3(1, 7, 2), 1.5]], "rennen": {"zeit": 59.8, "spur": sp}}); var y: Variant = Teilen.auspacken(x, lk); var ab := 0.0; for i in 300: ab = maxf(ab, sp[i].distance_to(y.rennen.spur[i]) if y is Dictionary and y.rennen else 99.0)

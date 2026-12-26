@@ -7,18 +7,57 @@ const B := N / 8                  # Teilnetze je Seite
 const NY := 64
 const NN := N * N
 const V := .4
-const O := Vector3(-51.2, 0, -51.2)
+const O0 := Vector3(-51.2, 0, -51.2)
+static var O := O0                # Ecke des Fensters, wandert mit dem Spieler
+static var ecke := Vector2i.ZERO  # Fensterecke in Brocken (12,8 m). (0, 0) = Heimatinsel
 const K := 40.0
 const WASSER := 5.0
-const GRENZE := 50.4
-enum {LUFT, SAND, LEHM, STEIN, GRAS, BETON, GLAS, GUMMI, LEUCHT, KERAMIK, SEIFE, MOOS, HONIG, TURBO, WOLKE, REGEN, ASCHE, BASALT, MOOR, ZUCKER, PILZROT, PILZHELL}
-const NAME := ["", "Sand", "Lehm", "Stein", "Gras", "Beton", "Glas", "Gummi", "Leuchtbeton", "Keramik", "Seife", "Moos", "Kletterhonig", "Turbolack", "Wolkenwatte", "Regenbogen", "Asche", "Basalt", "Moor", "Zuckergras", "Pilz", "Pilz"]
-const FARBE := ["000000", "f3d69c", "c9794f", "9d93a8", "7dbb63", "dcd8cf", "a8e6ea", "f0688f", "ffe27a", "2fa9a0", "c9b8f5", "4f9c57", "f7a823", "e8452f", "f6f3ff", "ff9ad0", "8f7f92", "5d4a68", "4fae98", "f7b6cf", "ef6a5a", "f6e6cf"]
+enum {LUFT, SAND, LEHM, STEIN, GRAS, BETON, GLAS, GUMMI, LEUCHT, KERAMIK, SEIFE, MOOS, HONIG, TURBO, WOLKE, REGEN, ASCHE, BASALT, MOOR, ZUCKER, PILZROT, PILZHELL, SCHNEE = 242, EIS, DUENE, TERRA, KRISTALL, LILA, KORALLE}
+## Stoffe: 1 bis 21 Grundstoffe, 22 bis 76 Mischungen aus zwei, 77 bis 241 aus drei der elf gemischten Stoffe, ab 242 Böden ferner Inseln
+const _NAME := ["", "Sand", "Lehm", "Stein", "Gras", "Beton", "Glas", "Gummi", "Leuchtbeton", "Keramik", "Seife", "Moos", "Kletterhonig", "Turbolack", "Wolkenwatte", "Regenbogen", "Asche", "Basalt", "Moor", "Zuckergras", "Pilz", "Pilz"]
+const _FARBE := ["000000", "f3d69c", "c9794f", "9d93a8", "7dbb63", "dcd8cf", "a8e6ea", "f0688f", "ffe27a", "2fa9a0", "c9b8f5", "4f9c57", "f7a823", "e8452f", "f6f3ff", "ff9ad0", "8f7f92", "5d4a68", "4fae98", "f7b6cf", "ef6a5a", "f6e6cf"]
+const _BODEN := {SCHNEE: ["Schnee", "eef4fb", 0.35, SAND], EIS: ["Eis", "9fdcf2", 2.0, GLAS], DUENE: ["Wüstensand", "f0b56a", 0.0, SAND], TERRA: ["Terrakotta", "d2714c", 0.0, LEHM], KRISTALL: ["Kristall", "b58cf2", 2.0, LEUCHT], LILA: ["Lilagras", "9a86d8", 1.0, LEHM], KORALLE: ["Koralle", "ff8f7d", 3.0, STEIN]}
 ## Was beim Aufsaugen im Tank landet
-const ROHVON := {GRAS: LEHM, ASCHE: SAND, BASALT: STEIN, MOOR: LEHM, ZUCKER: SAND, PILZROT: LEHM, PILZHELL: SAND}
+static var ROHVON := {GRAS: LEHM, ASCHE: SAND, BASALT: STEIN, MOOR: LEHM, ZUCKER: SAND, PILZROT: LEHM, PILZHELL: SAND}
 ## Oberfläche für den Shader: 0 Erde, 1 Gras, 2 glatt, 3 gebaut, 4 Regenbogen, 5 Turbolack
-const ART := [0.0, 0.0, 0.0, 0.0, 1.0, 3.0, 2.0, 3.0, 3.0, 2.0, 2.0, 3.0, 2.0, 5.0, 3.0, 4.0, 0.0, 0.0, 1.0, 1.0, 2.0, 3.0]
-const GLUEHT := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.25, 0.0, 0.45, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+static var ART: Array = [0.0, 0.0, 0.0, 0.0, 1.0, 3.0, 2.0, 3.0, 3.0, 2.0, 2.0, 3.0, 2.0, 5.0, 3.0, 4.0, 0.0, 0.0, 1.0, 1.0, 2.0, 3.0]
+static var GLUEHT: Array = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.25, 0.0, 0.45, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+static var NAME: Array = _NAME.duplicate()
+static var FARBE: Array = _FARBE.duplicate()
+static var TEILE: Array = []      # Stoff -> Grundstoffe, die darin stecken
+static var GEB: PackedByteArray   # 1: gemischt und gebaut, 0: Natur
+static var KLAR: PackedByteArray  # 1: durchsichtig
+static var _aus := {}             # Bits -> Stoff
+static var EIG := _stoffe()       # Stoff -> Eigenschaften als Bits (1 << Grundstoff). Muss hinter den Tabellen stehen, die es füllt
+const VOR := {BETON: "Stein", GLAS: "Klar", GUMMI: "Hüpf", LEUCHT: "Glüh", KERAMIK: "Glanz", SEIFE: "Flutsch", MOOS: "Moos", HONIG: "Kleb", TURBO: "Flitz", WOLKE: "Schweb", REGEN: "Bunt"}
+const ENDE := [[HONIG, "honig"], [WOLKE, "watte"], [GLAS, "glas"], [SEIFE, "seife"], [KERAMIK, "keramik"], [GUMMI, "gummi"], [MOOS, "moos"], [TURBO, "lack"], [LEUCHT, "leuchte"], [REGEN, "bogen"], [BETON, "beton"]]
+const TUT := {BETON: "ist fest", GLAS: "ist durchsichtig", GUMMI: "hüpft", LEUCHT: "leuchtet", KERAMIK: "glänzt", SEIFE: "rutscht", MOOS: "ist gemütlich", HONIG: "klebt", TURBO: "macht schnell", WOLKE: "macht leicht", REGEN: "ist kunterbunt"}
+static func _stoffe() -> PackedInt32Array:
+	var e := PackedInt32Array(); e.resize(256); GEB = PackedByteArray(); GEB.resize(256); KLAR = PackedByteArray(); KLAR.resize(256); _aus = {}; TEILE.resize(256); NAME.resize(256); FARBE.resize(256); ART.resize(256); GLUEHT.resize(256); var L := []
+	for i in range(5, 16): L.append([i])
+	for i in range(5, 16): for j in range(i + 1, 16): L.append([i, j])
+	for i in range(5, 16): for j in range(i + 1, 16): for k in range(j + 1, 16): L.append([i, j, k])
+	for i in L.size():
+		var m: int = i + 5 if i < 11 else i + 11; var c: Array = L[i]; var b := 0; for g: int in c: b |= 1 << g
+		e[m] = b; _aus[b] = m; TEILE[m] = c; GEB[m] = 1; KLAR[m] = 1 if GLAS in c else 0; if i < 11: continue
+		var f := Color(0, 0, 0); for g: int in c: f += Color(_FARBE[g]) / c.size()
+		f.a = 1; f.s = minf(1, f.s * 1.3 + .04); FARBE[m] = f.to_html(false); GLUEHT[m] = .55 if LEUCHT in c else .2 if REGEN in c else 0.0
+		ART[m] = 3.72 if REGEN in c else 4.7 if TURBO in c else 2.0 if KERAMIK in c or SEIFE in c or HONIG in c else 3.0; var n := ""; var o := 0
+		for x: Array in ENDE: if x[0] in c: o = x[0]; n = x[1]; break
+		var v := ""; for g: int in c: if g != o: v += ("-" if v else "") + str(VOR[g])
+		NAME[m] = v + n
+	for m in 256: if TEILE[m] == null: TEILE[m] = []
+	for m: int in _BODEN: NAME[m] = _BODEN[m][0]; FARBE[m] = _BODEN[m][1]; ART[m] = _BODEN[m][2]; GLUEHT[m] = .5 if m == KRISTALL else 0.0; ROHVON[m] = _BODEN[m][3]
+	for m in 256: if NAME[m] == null: NAME[m] = ""; FARBE[m] = "000000"; ART[m] = 0.0; GLUEHT[m] = 0.0
+	e[EIS] = 1 << SEIFE; e[KRISTALL] = 1 << LEUCHT; return e
+## Kann der Stoff das? kann(m, GUMMI) heißt: hüpft er?
+static func kann(m: int, g: int) -> bool: return EIG[m] >> g & 1
+## Zwei Stoffe verkneten. -2: zu viel auf einmal, sonst der neue Stoff
+static func knete(a: int, b: int) -> int: return _aus.get(EIG[a] | EIG[b], -2)
+static func gemischt(m: int) -> bool: return m >= 22 and m < 242
+static func was(m: int) -> String:
+	var L: Array = TEILE[m].map(func(g: int) -> String: return TUT[g]); if L.size() < 2: return "" if L.is_empty() else L[0]
+	return ", ".join(L.slice(0, -1)) + " und " + L[-1]
 var S := PackedByteArray()
 var M := PackedByteArray()
 var _block: Array = []            # Teilnetze 8x8x8, damit Änderungen billig bleiben
@@ -36,8 +75,8 @@ static var PAL := PackedVector3Array()
 func _init() -> void:
 	if PAL.is_empty():
 		for h: String in FARBE: var c := Color(h); PAL.append(Vector3(c.r, c.g, c.b))
-	fest.shader = load("res://shaders/boden.gdshader"); glas.shader = load("res://shaders/glas.gdshader")
-	_block.resize(B * B * 8); _netz.resize(B * B / 4)      # Brocken sind Säulen aus 2 x 2 x 8 Teilnetzen
+	fest.shader = load("res://shaders/boden.gdshader"); fest.set_shader_parameter("rau", rauschbild()); glas.shader = load("res://shaders/glas.gdshader")
+	_block.resize(B * B * 8); _kennt.resize(B * B * 8); _voll.resize(B * B); _netz.resize(B * B / 4)      # Brocken sind Säulen aus 2 x 2 x 8 Teilnetzen
 
 ## Datei: Länge des ersten Teils, dann S und M, dann die vorberechneten Netze (beides zstd, gepackt von tools/packen.py)
 static func _teil(pfad: String, netze: bool) -> PackedByteArray:
@@ -45,11 +84,12 @@ static func _teil(pfad: String, netze: bool) -> PackedByteArray:
 	var n := f.get_32(); var gross := f.get_32(); if not netze: return f.get_buffer(n).decompress(NN * NY * 2, FileAccess.COMPRESSION_ZSTD)
 	f.seek(8 + n); return f.get_buffer(f.get_length() - 8 - n).decompress(gross, FileAccess.COMPRESSION_ZSTD) if gross else PackedByteArray()
 func laden(pfad: String) -> bool:
-	var b := _teil(pfad, false); if b.size() != NN * NY * 2: return false
+	O = O0; ecke = Vector2i.ZERO; dicht = Rect2(O0.x, O0.z, N * V, N * V); var b := _teil(pfad, false); if b.size() != NN * NY * 2: return false
 	S = b.slice(0, NN * NY); M = b.slice(NN * NY); var r := _teil(pfad, true); if pfad.ends_with("insel.bin"): _ur = [S.duplicate(), M.duplicate()]
 	if r.is_empty(): alles(); return true
 	var d: Array = bytes_to_var(r); fern = d[1]; _block = d[0]; var tf := Transform3D(Basis.from_scale(Vector3.ONE * V), O)
 	for t: Variant in _block: if t != null: t[0] = tf * (t[0] as PackedVector3Array)      # gespeichert in Zellen, das packt sich besser
+	_heim = _block.duplicate(); _kennt.fill(1); _voll.fill(1)
 	for i in _netz.size(): if not _netz[i]: _setze(i)
 	return true
 ## Die unveränderte Startinsel, zum Vergleichen
@@ -72,15 +112,14 @@ func glaette(a: Vector3i, b: Vector3i) -> void:
 ## Gebautes aus einer Kugel kopieren (nur gemischte Materialien). null, wenn dort nichts steht
 func kopiere(mitte: Vector3, radius: float, anker: Variant = null, mind := 30) -> Variant:
 	var c := (mitte - O) / V; var r := radius / V; var a := Vector3i(maxi(1, int(c.x - r)), maxi(1, int(c.y - r)), maxi(1, int(c.z - r))); var b := Vector3i(mini(N - 2, ceili(c.x + r)), mini(NY - 2, ceili(c.y + r)), mini(N - 2, ceili(c.z + r)))
-	var uS: PackedByteArray = start()[0]; var uM: PackedByteArray = _ur[1]      # der alte Beton der Insel zählt nicht als gebaut
 	var P := []; var lo := Vector3i(999, 999, 999); var hi := Vector3i.ZERO; var fest := 0; var zahl := {}
 	for y in range(a.y, b.y + 1):
 		for z in range(a.z, b.z + 1):
 			for x in range(a.x, b.x + 1):
-				var i := x + z * N + y * NN; var s: int = S[i]; if s > 250 or (s < 128 and (M[i] < BETON or M[i] > REGEN)): continue
+				var i := x + z * N + y * NN; var s: int = S[i]; if s > 250 or (s < 128 and not GEB[M[i]]): continue
 				var d := Vector3(x, y, z).distance_to(c) - r
 				if d > 1.0: continue
-				var m: int = M[i]; var ist := s < 128 and m >= BETON and m <= REGEN and not (uS[i] < 128 and uM[i] == m); if s > 127: ist = _gebaut(i - 1) or _gebaut(i + 1) or _gebaut(i - N) or _gebaut(i + N) or _gebaut(i - NN) or _gebaut(i + NN)
+				var m: int = M[i]; var ist := s < 128 and GEB[m] and not _natur(x, y, z, m); if s > 127: ist = _gebaut(i - 1) or _gebaut(i + 1) or _gebaut(i - N) or _gebaut(i + N) or _gebaut(i - NN) or _gebaut(i + NN)
 				if not ist: continue
 				s = maxi(s, clampi(int(128 + d * K), 0, 255)); P.append([x, y, z, s, m]); if s < 128: fest += 1; zahl[m] = zahl.get(m, 0) + 1; lo = Vector3i(mini(lo.x, x), mini(lo.y, y), mini(lo.z, z)); hi = Vector3i(maxi(hi.x, x), maxi(hi.y, y), maxi(hi.z, z))
 	if fest < mind: return null
@@ -103,6 +142,11 @@ func entferne(v: Dictionary) -> void:
 				if S[i - 1] > 127 and S[i + 1] > 127 and S[i - N] > 127 and S[i + N] > 127 and S[i - NN] > 127 and S[i + NN] > 127: S[i] = 255
 	_merke(a.x - 1, a.y - 1, a.z - 1, b.x + 1, b.y + 1, b.z + 1); glaette(a - Vector3i.ONE, b + Vector3i.ONE); _melde(a - Vector3i.ONE, b + Vector3i.ONE)
 static var _lose: Array = []
+static var _rau: ImageTexture
+## Dasselbe Rauschen, das die Inseln formt, färbt auch den Boden. Eine Textur ist am Handy viel billiger als gerechnetes Rauschen
+static func rauschbild() -> ImageTexture:
+	if not _rau: var i := Image.create_from_data(256, 256, false, Image.FORMAT_L8, FileAccess.get_file_as_bytes("res://assets/welt/rauschen.bin")); i.generate_mipmaps(); _rau = ImageTexture.create_from_image(i)
+	return _rau
 static var _probe: Welt = null
 static var _ur: Array = []
 ## Farbiges Netz für ein Fahrzeug, Ursprung in der Mitte unten
@@ -136,7 +180,7 @@ static func vorschau(v: Dictionary, farbig: Array = []) -> ArrayMesh:
 	for e: Array in [[ix, 0], [gx, 1]]:
 		if e[0].size(): a[Mesh.ARRAY_INDEX] = e[0]; m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); if farbig: m.surface_set_material(m.get_surface_count() - 1, farbig[e[1]])
 	return m
-func _gebaut(i: int) -> bool: return S[i] < 128 and M[i] >= BETON and M[i] <= REGEN
+func _gebaut(i: int) -> bool: return S[i] < 128 and GEB[M[i]]
 ## Vorlage aufstellen, um Viertel gedreht. tausch: Material -> Material
 func stemple(v: Dictionary, p: Vector3, viertel: int, tausch: Dictionary, probe := false) -> int:
 	var g: int = v.g; var h: int = v.h; var ha := g / 2; var c := Vector3i(((p - O) / V).round()); var y0 := c.y - 1; var s2: PackedByteArray = v.s; var m2: PackedByteArray = v.m; var neu := 0; var a := Vector3i(maxi(1, c.x - ha), maxi(1, y0), maxi(1, c.z - ha)); var b := Vector3i(mini(N - 2, c.x + ha), mini(NY - 3, y0 + h - 1), mini(N - 2, c.z + ha))
@@ -170,7 +214,7 @@ func stemple(v: Dictionary, p: Vector3, viertel: int, tausch: Dictionary, probe 
 				var s := 255; var mm := 0
 				for q in range(tief_y, mini(tief_y + 3, h)): if s2[j + q * g * g] < s: s = s2[j + q * g * g]; mm = m2[j + q * g * g]
 				for y in range(y0 + tief_y, maxi(2, a.y - 9), -1):
-					var i := x + z * N + y * NN; if S[i] < 128 and M[i] < BETON or S[i] < 60: break
+					var i := x + z * N + y * NN; if S[i] < 128 and not GEB[M[i]] or S[i] < 60: break
 					if s < S[i]:
 						if s < 128 and S[i] > 127: neu += 1; M[i] = tausch.get(mm, mm)
 						S[i] = s
@@ -193,6 +237,16 @@ func _lies(b: int) -> PackedByteArray:
 	for j in 8: for k in 8: var i := x + (z + k) * N + (y + j) * NN; o.append_array(S.slice(i, i + 8))
 	for j in 8: for k in 8: var i := x + (z + k) * N + (y + j) * NN; o.append_array(M.slice(i, i + 8))
 	return o
+## Teilnetz-Nummer im Fenster <-> feste Nummer in der Welt. Auf der Heimatinsel sind beide gleich, damit alte Spielstände passen
+func _key(b: int) -> int:
+	if ecke == Vector2i.ZERO: return b
+	var x := b % B + ecke.x * 4; var z := (b / B) % B + ecke.y * 4; var y := b / (B * B)
+	return x + z * B + y * B * B if x >= 0 and z >= 0 and x < B and z < B else 1 << 40 | y << 32 | (x + 32768) << 16 | (z + 32768)
+func _lokal(k: int) -> int:
+	var x := k % B; var z := (k / B) % B; var y := k / (B * B)
+	if k >> 40: x = (k >> 16 & 65535) - 32768; z = (k & 65535) - 32768; y = k >> 32 & 15
+	elif ecke == Vector2i.ZERO: return k
+	x -= ecke.x * 4; z -= ecke.y * 4; return x + z * B + y * B * B if x >= 0 and z >= 0 and x < B and z < B else -1
 func _schreib(b: int, o: PackedByteArray) -> void:
 	var x := b % B * 8; var z := (b / B) % B * 8; var y := b / (B * B) * 8; var q := 0
 	for j in 8:
@@ -200,11 +254,22 @@ func _schreib(b: int, o: PackedByteArray) -> void:
 			var i := x + (z + k) * N + (y + j) * NN
 			for l in 8: S[i + l] = o[q]; M[i + l] = o[q + 512]; q += 1
 	_melde(Vector3i(x, y, z), Vector3i(x + 7, y + 7, z + 7))
-func stand_sichern(pfad: String) -> void:
-	for b: int in _offen: _geaendert[b] = _lies(b)
-	_offen.clear(); var f := FileAccess.open_compressed(pfad, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD); if not f: return
-	f.store_32(_geaendert.size())
-	for b: int in _geaendert: f.store_16(b); f.store_buffer(_geaendert[b])
+var _fern_neu := false            # ferne Inseln verändert?
+func sammle() -> void:
+	for k: int in _offen: var b := _lokal(k); if b >= 0: _geaendert[k] = _lies(b); _fern_neu = _fern_neu or k >> 40 > 0
+	_offen.clear()
+## Heimatinsel in die eine Datei, alles andere in die zweite, die nur bei Änderungen geschrieben wird
+func stand_sichern(pfad: String, weite := "") -> void:
+	sammle(); var f := FileAccess.open_compressed(pfad, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD); if not f: return
+	var L := _geaendert.keys().filter(func(k: int) -> bool: return k < 65536); f.store_32(L.size())
+	for b: int in L: f.store_16(b); f.store_buffer(_geaendert[b])
+	if weite == "" or not _fern_neu: return
+	f = FileAccess.open_compressed(weite, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD); if not f: return
+	L = _geaendert.keys().filter(func(k: int) -> bool: return k > 65535); f.store_32(L.size()); _fern_neu = false
+	for b: int in L: f.store_64(b); f.store_buffer(_geaendert[b])
+func weite_laden(pfad: String) -> void:
+	var f := FileAccess.open_compressed(pfad, FileAccess.READ, FileAccess.COMPRESSION_ZSTD); if not f: return
+	for i in f.get_32(): var k := f.get_64(); var o := f.get_buffer(1024); if o.size() == 1024 and k >> 40: _geaendert[k] = o
 func stand_laden(pfad: String) -> bool:
 	var f := FileAccess.open_compressed(pfad, FileAccess.READ, FileAccess.COMPRESSION_ZSTD); if not f: return false
 	for i in f.get_32(): var b := f.get_16(); var o := f.get_buffer(1024); if o.size() == 1024: _geaendert[b] = o; _schreib(b, o)
@@ -219,19 +284,21 @@ func rueck_nimm() -> Dictionary:
 	while rueck.size() and rueck[-1].t.is_empty(): rueck.pop_back()
 	if rueck.is_empty(): return {}
 	var r: Dictionary = rueck.pop_back()
-	for b: int in r.t: _schreib(b, r.t[b]); _offen[b] = true
+	for k: int in r.t:
+		var b := _lokal(k); if b < 0: _geaendert[k] = r.t[k]; _fern_neu = true; continue
+		_schreib(b, r.t[k]); _offen[k] = true
 	return r
 func _merke(x0: int, y0: int, z0: int, x1: int, y1: int, z1: int) -> void:
 	for y in range(y0 >> 3, (y1 >> 3) + 1):
 		for z in range(z0 >> 3, (z1 >> 3) + 1):
 			for x in range(x0 >> 3, (x1 >> 3) + 1):
-				var b := x + z * B + y * B * B; _offen[b] = true
-				if rueck.size() and not rueck[-1].t.has(b): rueck[-1].t[b] = _lies(b)
+				var b := x + z * B + y * B * B; var k := _key(b); _offen[k] = true
+				if rueck.size() and not rueck[-1].t.has(k): rueck[-1].t[k] = _lies(b)
 func alles() -> void: for i in _block.size(): _schmutz[i] = true
 
 # ---------- Abfragen (Meter) ----------
 func abstand(p: Vector3) -> float:
-	var q := (p - O) / V; if q.y >= NY - 1.01: return 1.2
+	var q := (p - O) / V; if q.y >= NY - 1.01 or q.x < 0 or q.z < 0 or q.x > N - 1 or q.z > N - 1: return 1.2
 	q = q.clamp(Vector3.ZERO, Vector3(N - 1.01, NY - 1.01, N - 1.01)); var x := int(q.x); var y := int(q.y); var z := int(q.z); var u := q.x - x; var v := q.y - y; var w := q.z - z; var i := x + z * N + y * NN
 	var a := lerpf(lerpf(S[i], S[i + 1], u), lerpf(S[i + N], S[i + N + 1], u), w); i += NN
 	var b := lerpf(lerpf(S[i], S[i + 1], u), lerpf(S[i + N], S[i + N + 1], u), w)
@@ -239,6 +306,8 @@ func abstand(p: Vector3) -> float:
 func normale(p: Vector3) -> Vector3:
 	var e := .3; var g := Vector3(abstand(p + Vector3(e, 0, 0)) - abstand(p - Vector3(e, 0, 0)), abstand(p + Vector3(0, e, 0)) - abstand(p - Vector3(0, e, 0)), abstand(p + Vector3(0, 0, e)) - abstand(p - Vector3(0, 0, e)))
 	return g.normalized() if g.length_squared() > 1e-8 else Vector3.UP
+## Liegt der Ort im Fenster, das gerade im Speicher ist?
+static func drin(p: Vector3, rand := 2.0) -> bool: return p.x > O.x + rand and p.z > O.z + rand and p.x < O.x + N * V - rand and p.z < O.z + N * V - rand
 func stoff(p: Vector3) -> int:
 	var q := ((p - O) / V).round().clamp(Vector3.ZERO, Vector3(N - 1, NY - 1, N - 1)); var i := int(q.x) + int(q.z) * N + int(q.y) * NN
 	if S[i] < 128: return M[i]
@@ -297,7 +366,7 @@ static func rahmen(f: String, a: Vector3, b: Vector3, r: float, h: float) -> AAB
 
 ## Trägt eine Schicht der Form auf (y in Zellen). Rückgabe: neu gefüllte Zellen
 func auftrag(f: String, a: Vector3, b: Vector3, r: float, h: float, m: int, y0: int, y1: int) -> int:
-	var k := rahmen(f, a, b, r, h); var x0 := maxi(1, floori(k.position.x)); var x1 := mini(N - 2, ceili(k.end.x)); var z0 := maxi(1, floori(k.position.z)); var z1 := mini(N - 2, ceili(k.end.z)); y0 = maxi(1, y0); y1 = mini(NY - 3, y1); var neu := 0; var hohl := f == "roehre"; var e := b - a; var el := maxf(.01, e.length()); e /= el
+	var k := rahmen(f, a, b, r, h); var x0 := maxi(1, floori(k.position.x)); var x1 := mini(N - 2, ceili(k.end.x)); var z0 := maxi(1, floori(k.position.z)); var z1 := mini(N - 2, ceili(k.end.z)); y0 = maxi(1, y0); y1 = mini(NY - 3, y1); var neu := 0; var klar := KLAR[m] == 1; var hohl := f == "roehre"; var e := b - a; var el := maxf(.01, e.length()); e /= el
 	if y1 < y0 or x1 < x0 or z1 < z0: return 0
 	_merke(x0, y0, z0, x1, y1, z1); var lx := 999; var ly := 999; var lz := 999; var hx := -1; var hy := -1; var hz := -1
 	for y in range(y0, y1 + 1):
@@ -310,7 +379,7 @@ func auftrag(f: String, a: Vector3, b: Vector3, r: float, h: float, m: int, y0: 
 					if M[i] != m or v > 127: var q := maxi(0, 44 - absi(n - v)); if M[i] != m: w = maxi(1, w - q * q / 176)
 					if w < v:
 						if v > 127 and w < 128: neu += 1; M[i] = m
-						elif n < v and n < 150: M[i] = m
+						elif n < v and n < 150 and (not klar or GEB[M[i]]): M[i] = m
 						S[i] = w
 						if w < 170: lx = mini(lx, x); hx = maxi(hx, x); ly = mini(ly, y); hy = maxi(hy, y); lz = mini(lz, z); hz = maxi(hz, z)
 				if hohl:      # Röhren bohren sich durch Berge
@@ -343,25 +412,155 @@ func saug(p: Vector3, r: float) -> Dictionary:
 
 var tief := {}                     # Zeilen, deren Wassertiefe neu gelesen werden muss
 func _melde(a: Vector3i, b: Vector3i) -> void:
-	for y in range(maxi(0, a.y - 1) >> 3, mini(NY - 1, b.y + 1) / 8 + 1): for z in range(maxi(0, a.z - 1) >> 3, mini(N - 1, b.z + 1) / 8 + 1): for x in range(maxi(0, a.x - 1) >> 3, mini(N - 1, b.x + 1) / 8 + 1): _schmutz[x + z * B + y * B * B] = true
+	for y in range(maxi(0, a.y - 1) >> 3, mini(NY - 1, b.y + 1) / 8 + 1): for z in range(maxi(0, a.z - 1) >> 3, mini(N - 1, b.z + 1) / 8 + 1): for x in range(maxi(0, a.x - 1) >> 3, mini(N - 1, b.x + 1) / 8 + 1): if ecke == Vector2i.ZERO or (x > 0 and z > 0 and x < B - 1 and z < B - 1): _schmutz[x + z * B + y * B * B] = true
 	for z in range(maxi(0, a.z), mini(N - 1, b.z) + 1): tief[z] = true
 
 ## Rechnet geänderte Teilnetze nach, höchstens so lange wie erlaubt
 func rechne(us: int) -> void:
-	if _schmutz.is_empty() and _brocken.is_empty(): return
+	if _schmutz.is_empty() and _brocken.is_empty() and _strom.is_empty(): return
 	var t := Time.get_ticks_usec(); var n := 0
 	for i: int in _schmutz.keys():
-		_block[i] = _teilnetz(i % B, i / (B * B), (i / B) % B); _schmutz.erase(i); _brocken[(i % B) / 2 + ((i / B) % B) / 2 * (B / 2)] = true; n += 1
+		_block[i] = _teilnetz(i % B, i / (B * B), (i / B) % B); _kennt[i] = 1; _schmutz.erase(i); _brocken[(i % B) / 2 + ((i / B) % B) / 2 * (B / 2)] = true; n += 1
 		if Time.get_ticks_usec() - t > us: break
 	if n: ms = lerpf(ms, (Time.get_ticks_usec() - t) / 1000.0 / n, .1)
 	if _schmutz.is_empty():
 		for k: int in _brocken.keys():
-			fern.erase(k); _setze(k); _brocken.erase(k)
+			fern.erase(_heimsaeule(k)); _setze(k); _brocken.erase(k)
 			if Time.get_ticks_usec() - t > us: break
+	# Danach neue Ufer: Säule für Säule, die nächste zuerst
+	while _strom.size() and Time.get_ticks_usec() - t < us:
+		var e: Array = _strom[-1]; var L: Array = e[1]
+		if L.is_empty(): _setze(e[0]); _strom.pop_back(); continue
+		var i: int = L.pop_back()
+		if _kennt[i] == 0: _block[i] = _teilnetz(i % B, i / (B * B), (i / B) % B); _kennt[i] = 1
+	if _strom.is_empty() and ecke != Vector2i.ZERO: dicht = Rect2(O.x + 3.2, O.z + 3.2, N * V - 6.4, N * V - 6.4)
 func fertig() -> bool: return _schmutz.is_empty() and _brocken.is_empty()
 
+# ---------- Das wandernde Fenster ----------
+## Im Speicher liegen immer 102 x 102 m rund um den Spieler. Läuft er weiter, rutscht alles um ganze Brocken nach
+var arch := Archipel.new()
+var tiefe := Image.create_empty(N, N, false, Image.FORMAT_R8)      # Höhe des Grunds für das Wasser
+var dicht := Rect2()              # hier ist die nahe Landschaft fertig, die Fernsicht macht Platz
+var _kennt := PackedByteArray()   # 1: Teilnetz ist gerechnet
+var _voll := PackedByteArray()    # 1: in dieser Reihe von Teilnetzen fehlt nichts mehr
+var _heim: Array = []             # vorberechnete Netze der Heimatinsel
+var _strom: Array = []            # [Säule, offene Teilnetze], die nächste hinten
+var _lager: Array[MeshInstance3D] = []
+var _daheim := {}                 # Säulen der Heimatinsel, während das Fenster woanders ist
+var _ziel: Variant = null
+var _tief_heim: Image
+static var _bild: Array = []      # Heimatinsel als zwei Bilder: Image kann Kästen in einem Rutsch kopieren
+func _heimsaeule(k: int) -> int:
+	var h := B / 2; var x := k % h + ecke.x * 2; var z := k / h + ecke.y * 2; return x + z * h if x >= 0 and z >= 0 and x < h and z < h else -1
+## Wohin gehört die Ecke des Fensters, wenn der Spieler bei p steht?
+func _soll(p: Vector3) -> Vector2i:
+	if absf(p.x) < 34 and absf(p.z) < 34 or ecke == Vector2i.ZERO and absf(p.x) < 38.4 and absf(p.z) < 38.4: return Vector2i.ZERO
+	var e := ecke; var q := Vector2i(floori((p.x - O0.x) / 12.8), floori((p.z - O0.z) / 12.8)) - ecke
+	for a in 2: if q[a] < 3: e[a] += q[a] - 3
+	else: if q[a] > 4: e[a] += q[a] - 4
+	return e
+func _fehlt(e: Vector2i) -> Array:
+	var L := []
+	for i in 64:
+		var c := e + Vector2i(i & 7, i >> 3); arch.hole(c)      # hole merkt sich, dass er gebraucht wird
+		if not arch.hat(c): L.append(c)
+	return L
+## Jedes Bild: Brocken voraus rechnen und das Fenster nachziehen. v: Bewegung des Spielers. Rückgabe: ist gerade gewandert
+func stroeme(p: Vector3, v: Vector3, us: int) -> bool:
+	var bis := Time.get_ticks_usec() + us; var e := _soll(p); var voraus := _soll(p + v.limit_length(20) * 1.6)
+	for z: Vector2i in [e, voraus]:
+		if z == ecke: continue
+		for c: Vector2i in _fehlt(z): if not arch.arbeite(arch.hole(c), bis): break
+		if z != e or _fehlt(z).size(): continue
+		if not fertig(): if drin(p, 14): continue
+		else: rechne(100000000)
+		wandere(e); return true
+	if e != ecke and not drin(p, 7): sofort(p); return true      # schneller als die Rechnung: kurz warten statt ins Leere fallen
+	return false
+## Alles für diesen Ort auf einen Schlag, zum Laden und Reisen
+func sofort(p: Vector3, netze := false) -> void:
+	for i in 3:
+		var e := _soll(p); if e == ecke: break
+		for c: Vector2i in _fehlt(e): arch.arbeite(arch.hole(c), Time.get_ticks_usec() + 100000000)
+		if not fertig(): rechne(100000000)
+		wandere(e)
+	if netze: rechne(100000000)
+func _natur(x: int, y: int, z: int, m: int) -> bool:
+	var u := x + ecke.x * 32; var w := z + ecke.y * 32
+	if u >= 0 and w >= 0 and u < N and w < N: var i := u + w * N + y * NN; return start()[0][i] < 128 and _ur[1][i] == m
+	var b: Archipel.Brocken = arch.brocken.get(ecke + Vector2i(x >> 5, z >> 5)); if b == null or b.leer or b.phase < 9: return false
+	var i := (x & 31) + (z & 31) * 32 + y * 1024; return b.s[i] < 128 and b.m[i] == m
+func wandere(neu: Vector2i) -> void:
+	sammle(); var d := neu - ecke; if d == Vector2i.ZERO: return
+	if _bild.is_empty(): for a: PackedByteArray in start(): _bild.append(Image.create_from_data(N, N * NY, false, Image.FORMAT_L8, a))
+	if not _tief_heim: _tief_heim = tiefe.duplicate()
+	var alt := [Image.create_from_data(N, N * NY, false, Image.FORMAT_L8, S), Image.create_from_data(N, N * NY, false, Image.FORMAT_L8, M)]; var n: Array = []
+	for i in 2: var b := Image.create_empty(N, N * NY, false, Image.FORMAT_L8); b.fill(Color.WHITE if i == 0 else Color.BLACK); n.append(b)
+	var tn := Image.create_empty(N, N, false, Image.FORMAT_R8); tn.fill(Color.BLACK); var dx := d.x * 32; var dz := d.y * 32; var br := N - absi(dx); var ho := N - absi(dz); var von := Vector2i(maxi(0, dx), maxi(0, dz)); var nach := Vector2i(maxi(0, -dx), maxi(0, -dz)); var da := br > 0 and ho > 0
+	if da:
+		tn.blit_rect(tiefe, Rect2i(von.x, von.y, br, ho), nach)
+		for i in 2:
+			if dz == 0: n[i].blit_rect(alt[i], Rect2i(von.x, 0, br, N * NY), Vector2i(nach.x, 0))
+			else: for y in NY: n[i].blit_rect(alt[i], Rect2i(von.x, y * N + von.y, br, ho), Vector2i(nach.x, y * N + nach.y))
+	# Teilnetze und Säulen mitnehmen
+	var nb: Array = []; var nk := PackedByteArray(); nb.resize(B * B * 8); nk.resize(B * B * 8); var nv := PackedByteArray(); nv.resize(B * B); var nn: Array[MeshInstance3D] = []; nn.resize(B * B / 4)
+	for z in B:
+		var q := z + d.y * 4; if q < 0 or q >= B: continue
+		for x in range(maxi(0, -d.x * 4), mini(B, B - d.x * 4)):
+			var i := x + z * B; var j := x + d.x * 4 + q * B; nv[i] = _voll[j]
+			for y in 8: nb[i] = _block[j]; nk[i] = _kennt[j]; i += B * B; j += B * B
+	var h := B / 2
+	for k in _netz.size():
+		var x := k % h - d.x * 2; var z := k / h - d.y * 2
+		if x >= 0 and z >= 0 and x < h and z < h: nn[x + z * h] = _netz[k]
+		elif _netz[k]:
+			var hs := _heimsaeule(k)
+			if hs >= 0: _daheim[hs] = _netz[k]; _netz[k].visibility_range_end = 320      # die Heimatinsel bleibt sichtbar stehen, samt allem Gebauten
+			else: _netz[k].mesh = null; _netz[k].visible = false; _lager.append(_netz[k])
+	_block = nb; _kennt = nk; _voll = nv; _netz = nn; _schmutz.clear(); _brocken.clear(); _strom.clear(); var tt := {}; for z: int in tief: if z - dz >= 0 and z - dz < N: tt[z - dz] = true
+	tief = tt; ecke = neu; O = O0 + Vector3(neu.x, 0, neu.y) * 12.8; var neue := {}; var heim_s := {}
+	for cz in 8:
+		for cx in 8:
+			if da and cx * 32 >= nach.x and cx * 32 < nach.x + br and cz * 32 >= nach.y and cz * 32 < nach.y + ho: continue
+			var c := neu + Vector2i(cx, cz); neue[cx + cz * 8] = true; var b := arch.hole(c); if b.leer: continue
+			var q: Array = _bild; var ur := c * 32; var schritt := N
+			if not b.heim: q = [Image.create_from_data(32, 2048, false, Image.FORMAT_L8, b.s), Image.create_from_data(32, 2048, false, Image.FORMAT_L8, b.m)]; ur = Vector2i.ZERO; schritt = 32; tn.blit_rect(Image.create_from_data(32, 32, false, Image.FORMAT_R8, b.tief), Rect2i(0, 0, 32, 32), Vector2i(cx, cz) * 32)
+			else:
+				tn.blit_rect(_tief_heim, Rect2i(ur, Vector2i(32, 32)), Vector2i(cx, cz) * 32)
+				for y in 8: for z in 4: for x in 4: var i := cx * 4 + x + (cz * 4 + z) * B + y * B * B; _block[i] = _heim[c.x * 4 + x + (c.y * 4 + z) * B + y * B * B]; _kennt[i] = 1
+				for z in 2: for x in 2: heim_s[cx * 2 + x + (cz * 2 + z) * h] = true
+			for y in NY: var rq := Rect2i(ur.x, y * schritt + ur.y, 32, 32); var zu := Vector2i(cx * 32, y * N + cz * 32); n[0].blit_rect(q[0], rq, zu); n[1].blit_rect(q[1], rq, zu)
+	S = n[0].get_data(); M = n[1].get_data(); tiefe = tn; tief_neu = true
+	for k: int in heim_s:
+		var hs := _heimsaeule(k)
+		if _daheim.has(hs): _netz[k] = _daheim[hs]; _daheim.erase(hs)
+		else: _setze(k)
+	# Was der Spieler hier früher verändert hat
+	for k: int in _geaendert: var i := _lokal(k); if i >= 0 and neue.has((i % B) / 4 + ((i / B) % B) / 4 * 8): _schreib(i, _geaendert[k])
+	dicht = dicht.intersection(Rect2(O.x + 3.2, O.z + 3.2, N * V - 6.4, N * V - 6.4)) if ecke != Vector2i.ZERO else Rect2(O.x, O.z, N * V, N * V)
+	_sammle_strom()
+var tief_neu := false
+func _bereich(x: int, z: int) -> Vector2i:
+	var o := Vector2i(99, -1)
+	for b in range(maxi(0, z - 1), mini(B, z + 2)):
+		for a in range(maxi(0, x - 1), mini(B, x + 2)):
+			var q: Archipel.Brocken = arch.brocken.get(ecke + Vector2i(a >> 2, b >> 2)); if q == null or q.leer or q.heim or q.phase < 9: continue
+			var i := (a & 3) + (b & 3) * 4; o = Vector2i(mini(o.x, q.lo[i]), maxi(o.y, q.hi[i]))
+	return o
+## Alle Säulen, deren Netz noch fehlt. Die Randreihe wartet, bis ihre Nachbarn im Speicher sind
+func _sammle_strom() -> void:
+	var h := B / 2; var L := []
+	for k in h * h:
+		var o := []
+		for j in 4:
+			var x := k % h * 2 + (j & 1); var z := k / h * 2 + (j >> 1); if x < 1 or z < 1 or x > B - 2 or z > B - 2 or _voll[x + z * B]: continue
+			var b := _bereich(x, z); var da := o.size()
+			for y in range(maxi(0, b.x - 1) >> 3, mini(NY - 1, b.y + 1) / 8 + 1) if b.y >= 0 else []: var i: int = x + z * B + y * B * B; if _kennt[i] == 0 and not _schmutz.has(i): o.append(i)
+			if o.size() == da: _voll[x + z * B] = 1
+		if o.size(): L.append([k, o, Vector2(k % h - h / 2 + .5, k / h - h / 2 + .5).length()])
+	L.sort_custom(func(a: Array, b: Array) -> bool: return a[2] > b[2]); _strom = L
 func _setze(k: int) -> void:
-	var v := PackedVector3Array(); var n := PackedVector3Array(); var c := PackedColorArray(); var u := PackedVector2Array(); var ix := PackedInt32Array(); var gx := PackedInt32Array(); var bx := k % (B / 2) * 2; var bz := k / (B / 2) * 2
+	var fk := _heimsaeule(k); var v := PackedVector3Array(); var n := PackedVector3Array(); var c := PackedColorArray(); var u := PackedVector2Array(); var ix := PackedInt32Array(); var gx := PackedInt32Array(); var bx := k % (B / 2) * 2; var bz := k / (B / 2) * 2
 	for j in 32:
 		var b: Variant = _block[bx + (j & 1) + (bz + (j >> 1 & 1)) * B + (j >> 2) * B * B]
 		if b == null: continue
@@ -375,7 +574,7 @@ func _setze(k: int) -> void:
 				for i in q.size(): q[i] += o
 				b[6] = o; b[7] = p; b[8] = q
 			ix.append_array(b[7]); gx.append_array(b[8])
-		if not backen and not fern.has(k):
+		if not backen and not fern.has(fk):
 			var e := v.size(); var voll := (e + 95) / 64 * 64; v.resize(voll); n.resize(voll); c.resize(voll); u.resize(voll); var p := v[o]
 			for i in range(e, voll): v[i] = p      # Füllpunkte dürfen den Umriss nicht vergrößern, sonst wird er immer gezeichnet
 	if backen and ix.size() > 300:
@@ -386,9 +585,12 @@ func _setze(k: int) -> void:
 	if ix.is_empty() and gx.is_empty():
 		if m: m.mesh = null
 		return
-	if not m: m = MeshInstance3D.new(); add_child(m); _netz[k] = m
+	if not m:
+		if _lager.size(): m = _lager.pop_back(); m.visible = true
+		else: m = MeshInstance3D.new(); add_child(m)
+		_netz[k] = m
 	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_NORMAL] = n; a[Mesh.ARRAY_COLOR] = c; a[Mesh.ARRAY_TEX_UV] = u; var r := ArrayMesh.new()
-	if ix.size(): a[Mesh.ARRAY_INDEX] = ix; r.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], fern.get(k, {})); r.surface_set_material(0, fest)
+	if ix.size(): a[Mesh.ARRAY_INDEX] = ix; r.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], fern.get(fk, {})); r.surface_set_material(0, fest)
 	if gx.size(): a[Mesh.ARRAY_INDEX] = gx; r.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); r.surface_set_material(r.get_surface_count() - 1, glas)
 	m.mesh = r
 
@@ -401,7 +603,7 @@ const CO := [0, 1, N, N + 1, NN, NN + 1, NN + N, NN + N + 1]
 ## Weiches Netz (Surface Nets) für 8x8x8 Zellen plus eine Reihe Überlappung, damit keine Nähte entstehen
 func _teilnetz(bx: int, by: int, bz: int) -> Variant:
 	var x0 := bx * 8 - 1; var y0 := by * 8 - 1; var z0 := bz * 8 - 1; var xa := maxi(0, x0); var xe := mini(N - 1, x0 + 9); var id := PackedInt32Array(); id.resize(729); id.fill(-1)
-	var v := PackedVector3Array(); var n := PackedVector3Array(); var c := PackedColorArray(); var u := PackedVector2Array(); var zelle := PackedInt32Array(); var maske := PackedInt32Array(); var s := S
+	var v := PackedVector3Array(); var n := PackedVector3Array(); var c := PackedColorArray(); var u := PackedVector2Array(); var zelle := PackedInt32Array(); var maske := PackedInt32Array(); var s := S; var o0 := O
 	for y in range(maxi(0, y0), mini(NY - 1, y0 + 9)):
 		for z in range(maxi(0, z0), mini(N - 1, z0 + 9)):
 			var i := xa + z * N + y * NN; var m := (2 if s[i] < 128 else 0) | (8 if s[i + N] < 128 else 0) | (32 if s[i + NN] < 128 else 0) | (128 if s[i + NN + N] < 128 else 0)
@@ -422,12 +624,17 @@ func _teilnetz(bx: int, by: int, bz: int) -> Variant:
 				var no := Vector3(s1 + s3 + s5 + s7 - s0 - s2 - s4 - s6, s4 + s5 + s6 + s7 - s0 - s1 - s2 - s3, s2 + s3 + s6 + s7 - s0 - s1 - s4 - s5).normalized()
 				var f := Vector3.ZERO; var g := 0; var gl := 0.0; var ar := 0.0
 				for e in 8:
-					if (m >> e) & 1: var w: int = M[j + CO[e]]; f += PAL[w]; g += 1; gl += GLUEHT[w]; ar += ART[w]
+					if (m >> e) & 1:
+						var w: int = M[j + CO[e]]; g += 1; gl += GLUEHT[w]; ar += ART[w]
+						if w > 21 and w < 242:      # verknetete Stoffe: die Farben ziehen sich wie Marmor hindurch
+							var C: Array = TEILE[w]; var ax := x + ecke.x * 32; var az := z + ecke.y * 32; var mt := (.5 + .5 * sin(ax * .55 + sin(az * .5 + y * .45) * 1.7 + y * .5)) * (C.size() - 1); var mi := mini(int(mt), C.size() - 2)
+							f += PAL[C[mi]].lerp(PAL[C[mi + 1]], smoothstep(.2, .8, mt - mi))
+						else: f += PAL[w]
 				f /= g
 				# Nischen dunkler: Abstand zweieinhalb Zellen vor der Fläche
 				var h := q + Vector3(x, y, z); var r := h + no * 2.6 + Vector3(0, .8, 0); var ao := 1.0
 				if r.x > 1 and r.z > 1 and r.y > 1 and r.x < N - 2 and r.z < N - 2 and r.y < NY - 2: ao = clampf((s[int(r.x + .5) + int(r.z + .5) * N + int(r.y + .5) * NN] - 128) / 104.0, 0, 1)
-				id[x - x0 + (z - z0) * 9 + (y - y0) * 81] = v.size(); v.append(O + h * V); n.append(no); c.append(Color(f.x, f.y, f.z, ao)); u.append(Vector2(gl / g, ar / g))
+				id[x - x0 + (z - z0) * 9 + (y - y0) * 81] = v.size(); v.append(o0 + h * V); n.append(no); c.append(Color(f.x, f.y, f.z, ao)); u.append(Vector2(gl / g, ar / g))
 				if x > x0 and y > y0 and z > z0: zelle.append(x - x0 + (z - z0) * 9 + (y - y0) * 81); maske.append(m); zelle.append(j)
 	if v.is_empty(): return null
 	var ix := PackedInt32Array(); var gx := PackedInt32Array()
@@ -440,7 +647,7 @@ func _teilnetz(bx: int, by: int, bz: int) -> Variant:
 			var p := id[l]; var q := id[l - d1]; var r := id[l - d1 - d2]; var t := id[l - d2]
 			if p < 0 or q < 0 or r < 0 or t < 0: continue
 			var st: int = M[j] if f0 else M[j + (1 if a == 0 else NN if a == 1 else N)]
-			if st == GLAS: gx.append_array([p, r, q, p, t, r] if f0 else [p, q, r, p, r, t])
+			if KLAR[st]: gx.append_array([p, r, q, p, t, r] if f0 else [p, q, r, p, r, t])
 			elif f0: ix.append_array([p, r, q, p, t, r])
 			else: ix.append_array([p, q, r, p, r, t])
 	return [v, n, c, u, ix, gx]
