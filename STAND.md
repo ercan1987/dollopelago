@@ -1,6 +1,6 @@
 # Stand von Dollopelago
 
-Zuletzt: 26.12.2026 (siebter Ausbau: Optimierung von Vorschau, Bauflächen, Handy-Anzeige und Tempo). Spielbar unter **https://ercan1987.github.io/dollopelago/**. In jedem neuen Chat zuerst diese Datei lesen.
+Zuletzt: 26.12.2026 (achter Ausbau: eigene Steuerung und Anzeige fürs Handy). Spielbar unter **https://ercan1987.github.io/dollopelago/**. In jedem neuen Chat zuerst diese Datei lesen.
 
 ## Was Ercan will (zuerst lesen)
 - **Bauen und Crafting nach der Minecraft-Idee in der Ich-Perspektive**, eigenständig, **rund statt viereckig**, darf weder aussehen noch sich anfühlen wie Minecraft
@@ -8,6 +8,24 @@ Zuletzt: 26.12.2026 (siebter Ausbau: Optimierung von Vorschau, Bauflächen, Hand
 - Klare Führung und Ziel, lebendig (Bewohner, Fahrzeuge, Schlüssel), am Handy flüssig, darf sich nicht wie Arbeit anfühlen
 - Ziel seit 26.12.2026, wörtlich: „komplett neue Qualitätsebene“, „Wir wollen das neue Minecraft sein“
 - Seit 26.12.2026 **komplett getrennt von Rohbau**: eigenes Repo, eigener Chat, eigener englischer Name
+
+## Achter Ausbau: Handy (26.12.2026)
+**Was Ercan gesagt hat:** „Die steuerung und ui auf mobile muss extrem optimiert werden. Ich habe schwierigkeiten richtig zu spielen“. Er spielt also am Handy.
+
+**Grundidee: antippen statt zielen.** Vorher lagen über 25 kleine Knöpfe auf dem Schirm, gezielt wurde nur mit der Bildmitte, und der Daumen klemmte beim Ziehen in der Ecke.
+- **`scripts/hand.gd` (Klasse `Hand`, `g.hd`): alles, was Finger tun.** Links laufen (Stick springt unter den Daumen). Rechts wischen schaut um, langsam genau, schnell weit. **Antippen** benutzt das Werkzeug genau dort (`tipp`, `zeig` ist der Punkt, `strahl` macht daraus die Zielrichtung). **Liegen lassen** saugt dort, ein Ring füllt sich vorher (`LANG`). Beim Kneter knetet es
+- **Stück anfassen:** Nach dem Antippen steht das Teil zur Einstellung (Feinbau, am Handy immer an, abschaltbar mit „Erst einstellen“). Ein Finger schiebt (`fass`, `schiebe`), bei Wänden und Brücken lassen sich die Enden ziehen, zwei Finger ziehen größer und drehen (`_kneife`). Haken baut, Kreuz verwirft. Die Kamera steigt dabei hoch (`Spieler._ueberblick`)
+- Am Handy gibt es keine ständige Vorschau in der Bildmitte mehr, nur wenn man tippt oder Bauen hält
+- Bauen oder Saugen halten und den Daumen wegziehen dreht von selbst weiter. Zielhilfe zieht zu Kanten (`_hilf`), Tippen neben Kante oder Bewohner trifft trotzdem
+- **Fahren:** Pedale rechts, links nur lenken. Zu Fuß hüpft man von selbst über Stufen und niedrige Mauern (`Spieler.selbst`, in den Optionen)
+- **`scripts/pult.gd` (Klasse `Pult`, `hud.pult`): die ganze Anzeige am Handy.** Die alte Anzeige in `hud.gd` gilt nur noch für den Rechner. Rechts vier Daumenknöpfe, unten der **Gürtel** (merkt sich benutzte Werkzeuge, `einst.gurt`), daneben Kiste und Stoff. Die **Werkzeugkiste** (`stand = "kiste"`) hat fünf Seiten: Häuser, Wände, Formen, Dinge, Stoffe. **Neue Funktion: auch in `Pult.KISTE` eintragen**, sonst fehlt sie am Handy (`finger` prüft das)
+- Auftragskarte ist schmal und klappt bei Neuem 9 Sekunden auf, Antippen klappt sie auf und zu. Beim ersten Start kommt „So spielst du“ (`stand = "lern"`, `einst.lern`), später über die Optionen
+- Beim Spielen ist die Anzeige größer als in den Tafeln (`_fit`, `_tafel`): kurze Seite 372 Punkte, also etwa ein Punkt je Handy-Punkt. Querformat hat 62 statt 72 Grad Blickwinkel, dadurch ist alles größer
+- **Fehler behoben (auch am Rechner):** An eine Wand gedrückt konnte man nicht springen
+- `zeichen.gd` hat vier neue Zeichen (Saugen, Hopp, Haken, Kiste). Der Bogen ist jetzt fast voll: ein großer Platz frei
+
+**Tests:** `tests/lauf.sh finger schnell 844x390 --touch` (auch 390x844) spielt nur mit Fingern: laufen, umsehen, halten, antippen, schieben, zwei Finger, Kiste, versetzen, Kanten, fahren, hüpfen, Kuppel und Tür für Rita. `weg --touch` spielt die Geschichte mit `einst.stellen = false`. `knoepfe` braucht Größen als Angabe und höchstens vier auf einmal (`lauf.sh` zeigt nur 120 Zeilen). Dazu Chrome als Handy mit echten Berührungen, `?werte` liefert dafür Knopforte, Griff, Ort und Blick
+**Nicht geprüft:** echtes Handy und iPhone in der Hand
 
 ## Siebter Ausbau: Optimierung (26.12.2026)
 **Was Ercan gesagt hat:** „Bitte weiter optimieren“. Gemeint ist das Vorhandene, keine neuen großen Dinge. „Würfeltürme“ (Runde 2) erst nach seinem Urteil zu den Werkzeugen.
@@ -32,8 +50,8 @@ Zuletzt: 26.12.2026 (siebter Ausbau: Optimierung von Vorschau, Bauflächen, Hand
 - `g.werkzeug("kuppel_tuer")` nimmt eine Funktion in die Hand (Geschichte und Tests). `g.form` ist der Aufsatz, `fo.wahl` die Funktion darin, `fo.mass` die eingestellten Maße
 - Schneiden und Bohren sind Aufträge mit `weg: true` (`Welt.abtrag`), Kneten ist `Welt.knete_pinsel`, ganze Bauwerke findet `Welt.ding` (zusammenhängend, höchstens etwa 19 m). Unter Bewohnern und dem Urklecks wird nichts weggenommen (`_trifft`)
 - Die Pistole sieht je Aufsatz anders aus (`Spieler.aufsatz`), beim Bauen fliegt ein Klecks zur Stelle, dort wächst die Form (`_schuss`, `warte` im Auftrag)
-- **Feinbau** (Taste C, am Handy der Knopf mit den Reglern): Nach dem Loslassen bleibt die Vorschau stehen. Breite, Höhe, Länge, Ebene, Drehen, Seite, Tiefe einstellen, dann links klicken oder „Bauen“. Rechts oder „Weg“ verwirft. Rad, Umschalt und Rad, Pfeile, Umschalt und Pfeile, R
-- Ohne Feinbau: Rad beim Drücken ändert die Höhe, Umschalt und Rad die Größe, am Handy Minus und Plus neben der Beschriftung. R dreht (nicht mehr Zurück, das ist Z)
+- **Feinbau** (Taste C, am Handy immer an, siehe achter Ausbau): Nach dem Loslassen bleibt die Vorschau stehen. Breite, Höhe, Länge, Ebene, Drehen, Seite, Tiefe einstellen, dann links klicken oder „Bauen“. Rechts oder „Weg“ verwirft. Rad, Umschalt und Rad, Pfeile, Umschalt und Pfeile, R
+- Ohne Feinbau: Rad beim Drücken ändert die Höhe, Umschalt und Rad die Größe. R dreht (nicht mehr Zurück, das ist Z)
 - **Alles frei:** `Spiel.ALLES_FREI := true`. Auf `false` gibt es die Aufsätze wieder der Reihe nach (`Auftraege.frei`), die Reihenfolge muss dann noch einmal durchdacht werden
 - **Werkstatt** (Knopf auf dem Titel): frische Insel, Stoff ohne Ende, keine Nächte, nichts wird gespeichert, „Drei Kanten rufen“ in den Optionen (`Spiel.werk`). Der eigene Spielstand bleibt unberührt
 - Nebenbei gefunden: Die Kanten rollten seit Runde 1 nicht sichtbar, sie sprangen von Feld zu Feld (ein `else` hing am falschen `if`). Jetzt rollen sie

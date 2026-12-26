@@ -20,12 +20,14 @@ var _bild := 0
 var buch_tab := 0
 var _kart := 70.0                  # Unterkante der Auftragskarte
 var _kn := {}
+var pult := Pult.new()             # Anzeige am Handy
 const HELL := Color("fff6ec")
 const TIN := Color("2b2640")
 const KOR := Color("ff7a5c")
 const GELB := Color("ffc53d")
 const TUE := Color("2fa9a0")
 func _ready() -> void:
+	pult.h = self; pult.g = g
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE; zeichen_orte(); var bo: Image = load("res://assets/ui/zeichen.res").duplicate(); bo.generate_mipmaps(); _scheibe = ImageTexture.create_from_image(bo); texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	ruhig.set_anchors_and_offsets_preset(PRESET_FULL_RECT); ruhig.mouse_filter = MOUSE_FILTER_IGNORE; ruhig.show_behind_parent = true; ruhig.draw.connect(_ruhig_malen); add_child(ruhig)
 func sage(s: String) -> void: _sag = s; _sag_t = 3.4
@@ -35,6 +37,7 @@ func _process(dt: float) -> void:
 	_bild += 1
 	if _bild % 2 and g._lupe <= .024: return      # 30 Bilder je Sekunde reichen der Anzeige
 	queue_redraw(); ruhig.visible = g.stand == "spiel"; if not ruhig.visible: _rk = 0; return
+	if g.hand(): pult.schritt(dt * 2)
 	var k := _schluessel(); if k != _rk: _rk = k; ruhig.queue_redraw()
 ## Aufsätze, Stoffe, Knöpfe und Karten ändern sich selten. Sie liegen auf einer eigenen Schicht und werden nur neu gemalt, wenn sich etwas daran ändert
 var ruhig := Control.new()
@@ -42,16 +45,16 @@ var _rk := 0
 var _kn_r := {}
 func _schluessel() -> int:
 	var fo := g.fo; var n := g.nacht_; var x := g.texte()
-	return hash([size, x.wer, x.t, x.tipp, int(x.k * 200), minf(1, neu_t * 2), g.form, fo.wahl.get(g.form, 0), funk_t < 6.0, fo.fein, fo.fest.is_empty(), fo.last.is_empty(), fo.mass, g.mat, g.lager, g.vorlage_i, g.vorlagen.size(), g.moebel_i, g.saugen, g.spruehen, n.visier != null, g.sp.faehrt != null, g._nah, g._nah_f != null, g.rennen.an, g.w.rueck.size() > 0, Sfx.on, g.einst, int(g.t * 15) if neu_form > 0 else 0, n.visible, n.stufe, n.satt, n.murmeln, n.ecken, n.eckig, n.laeuft, n.warnt(), int(g.tageszeit), int(n.leben), g.besuch, g.hand()])
+	return hash([size, x.wer, x.t, x.tipp, int(x.k * 200), minf(1, neu_t * 2), g.form, fo.wahl.get(g.form, 0), funk_t < 6.0, fo.fein, fo.fest.is_empty(), fo.last.is_empty(), fo.mass, g.mat, g.lager, g.vorlage_i, g.vorlagen.size(), g.moebel_i, g.saugen, g.spruehen, n.visier != null, g.sp.faehrt != null, g._nah, g._nah_f != null, g.rennen.an, g.w.rueck.size() > 0, Sfx.on, g.einst, int(g.t * 15) if neu_form > 0 else 0, n.visible, n.stufe, n.satt, n.murmeln, n.ecken, n.eckig, n.laeuft, n.warnt(), int(g.tageszeit), int(n.leben), g.besuch, pult.schluessel() if g.hand() else []])
 func _ruhig_malen() -> void:
 	if g.stand != "spiel": return
 	var alt := _kn; _kn = {}; _zi = ruhig; var a := flaeche(); var hoch := size.x < size.y; var x := g.texte()
-	_auftrag(a, x, hoch); _klecks(a, hoch); _formen(a, hoch); if (not g.sp.faehrt or not hoch) and g.fo.fest.is_empty(): _vorrat(a, hoch)
-	if g.hand(): _finger(a, hoch)
+	if g.hand(): pult.ruhig(a, hoch, x); _texte_raus(); _zi = self; _kn_r = _kn; _kn = alt; return
+	_auftrag(a, x); _klecks(a, hoch); _formen(a, hoch); if (not g.sp.faehrt or not hoch) and g.fo.fest.is_empty(): _vorrat(a, hoch)
 	var m := Vector2(a.end.x - 28, a.position.y + 28); _kn["ton"] = Rect2(m - Vector2.ONE * 24, Vector2.ONE * 48); kreis(m, 19, Color(TIN, .75)); zei("ton_an" if Sfx.on else "ton_aus", m, 12, HELL); var bu := m + Vector2(0, 48); _kn["buch"] = Rect2(bu - Vector2.ONE * 24, Vector2.ONE * 48); kreis(bu, 19, Color(TIN, .75)); _stern(bu, 11, GELB)
-	var L := []; if g._nah: L.append(["misch", "Mischen" if g.hand() else "E: Mischen", GELB])
-	if g.sp.faehrt: L.append(["steig", "Aussteigen" if g.hand() else "F: Aussteigen", HELL])
-	elif g._nah_f: L.append(["steig", "Einsteigen" if g.hand() else "F: Einsteigen", Color("9fe0c8")])
+	var L := []; if g._nah: L.append(["misch", "E: Mischen", GELB])
+	if g.sp.faehrt: L.append(["steig", "F: Aussteigen", HELL])
+	elif g._nah_f: L.append(["steig", "F: Einsteigen", Color("9fe0c8")])
 	if g.sp.faehrt:      # beim Fahren am Rand, damit die Sicht frei bleibt
 		var y := maxf(a.position.y + 108, _kl.end.y + 10 if _kl.size.x and _kl.end.x > a.end.x - 130 else 0.0)
 		for e: Array in L: var b := breit(fett, e[1], 15) + 30; _knopf(e[0], Rect2(a.end.x - b - 8, y, b, 38), e[1], e[2], 15); y += 48
@@ -59,10 +62,9 @@ func _ruhig_malen() -> void:
 		var bs := 0.0
 		for e: Array in L: bs += breit(fett, e[1], 18) + 44
 		var bx := size.x / 2 - bs / 2
-		for e: Array in L: var b := breit(fett, e[1], 18) + 36; _knopf(e[0], Rect2(bx, a.end.y - (158 if not hoch or not g.hand() else 344 + mehr()) - (18 if _wahl() else 0) - (50 if not g.hand() and _wahl() and g.fo.arten().size() > 1 else 0), b, 46), e[1], e[2], 18); bx += b + 8
+		for e: Array in L: var b := breit(fett, e[1], 18) + 36; _knopf(e[0], Rect2(bx, a.end.y - 158 - (18 if _wahl() else 0) - (50 if _wahl() and g.fo.arten().size() > 1 else 0), b, 46), e[1], e[2], 18); bx += b + 8
 	_texte_raus(); _zi = self; _kn_r = _kn; _kn = alt
 func gr() -> float: return 1.22 if g.einst.gross else 1.0
-func mehr() -> float: return (gr() - 1.0) * 190.0
 func pokal(n: String) -> void: _pok = n; _pok_t = 4.0
 func flaeche() -> Rect2: var i := g.info; return Rect2(Vector2(i.get("l", 0.0), i.get("t", 0.0)) * safe_k, size - Vector2(float(i.get("l", 0.0)) + float(i.get("r", 0.0)), float(i.get("t", 0.0)) + float(i.get("b", 0.0)) * .7) * safe_k)
 ## Kreise und runde Kästen kommen aus einer einzigen Scheiben-Textur, Texte werden gesammelt und nach Schrift sortiert.
@@ -77,7 +79,7 @@ static func zeichen_orte() -> Dictionary:
 	if _orte: return _orte
 	var P := []
 	for y in 8: for x in 8: if x > 1 or y > 1: P.append(Vector2(x, y) * 128)
-	var G: Array = Former.FUNK.keys() + ["stern", "ton_an", "ton_aus", "zurueck", "regler", "helm", "uhr"]
+	var G: Array = Former.FUNK.keys() + ["stern", "ton_an", "ton_aus", "zurueck", "regler", "helm", "uhr", "saugen", "hopp", "haken", "kiste"]
 	for i in G.size(): _orte[G[i]] = Rect2(P[i], Vector2(128, 128))
 	for i in KLEIN.size(): _orte[KLEIN[i]] = Rect2(P[G.size() + i / 4] + Vector2(i % 2, (i / 2) % 2) * 64, Vector2(64, 64))
 	return _orte
@@ -110,11 +112,14 @@ func _draw() -> void:
 			"titel": _titel(a, hoch)
 			"misch": _mischer(a, hoch)
 			"buch": _buch(a, hoch)
+			"kiste": pult.kiste(a, hoch)
+			"lern": pult.lern(a, hoch)
 		_texte_raus(); return
-	_kn.merge(_kn_r); var x := g.texte(); _blasen(); _wegweiser(a, x); _rotpfeil(a); _kreuz(); if g.hand(): _stick(a)
-	if g.sp.faehrt: var t := "%d km/h" % int(absf(g.sp.faehrt.tempo) * 3.6); rand(fett, Vector2(size.x / 2 - 100, a.end.y - (118 if not hoch or not g.hand() else 250 + mehr())), t, HORIZONTAL_ALIGNMENT_CENTER, 200, 24, 8, TIN); tx(fett, Vector2(size.x / 2 - 100, a.end.y - (118 if not hoch or not g.hand() else 250 + mehr())), t, 24, GELB, HORIZONTAL_ALIGNMENT_CENTER, 200)
+	_kn.merge(_kn_r); var x := g.texte(); _blasen(); _wegweiser(a, x); _rotpfeil(a); if g.hand(): pult.lebendig(a)
+	_kreuz()
+	if g.sp.faehrt: var t := "%d km/h" % int(absf(g.sp.faehrt.tempo) * 3.6); rand(fett, Vector2(size.x / 2 - 100, a.end.y - (118 if not g.hand() else 72 if not hoch else 276)), t, HORIZONTAL_ALIGNMENT_CENTER, 200, 24, 8, TIN); tx(fett, Vector2(size.x / 2 - 100, a.end.y - (118 if not g.hand() else 72 if not hoch else 276)), t, 24, GELB, HORIZONTAL_ALIGNMENT_CENTER, 200)
 	if g.rennen.an:
-		var y := a.position.y + (_kart + 40 if hoch else 40.0); var cx := size.x / 2 if hoch else (a.position.x + 10 + minf(a.size.x - 76, 470) + a.end.x - 56) / 2; var u := g.rennen.uhr(g.rennen.zeit); var t2 := "Tor %d von %d" % [g.rennen.i + 1, g.rennen.tore().size()] + ("   Bestzeit " + g.rennen.uhr(g.rennen.best.zeit) if g.rennen.hier() else "")
+		var y := a.position.y + (_kart + 40 if hoch else 40.0); var cx := size.x / 2 if hoch or g.hand() else (a.position.x + 10 + minf(a.size.x - 76, 470) + a.end.x - 56) / 2; var u := g.rennen.uhr(g.rennen.zeit); var t2 := "Tor %d von %d" % [g.rennen.i + 1, g.rennen.tore().size()] + ("   Bestzeit " + g.rennen.uhr(g.rennen.best.zeit) if g.rennen.hier() else "")
 		for e: Array in [[fett, u, 30, 9, GELB, 0.0], [text, t2, 14, 6, HELL, 20.0]]: rand(e[0], Vector2(cx - 150, y + e[5]), e[1], HORIZONTAL_ALIGNMENT_CENTER, 300, e[2], e[3], TIN); tx(e[0], Vector2(cx - 150, y + e[5]), e[1], e[2], e[4], HORIZONTAL_ALIGNMENT_CENTER, 300)
 	_texte_raus()
 	if _pok_t > 0 and (g.wild.titel_t > 0 or _fu_t > 0): _pok_t = 4.0      # erst der Inselname, dann der Erfolg
@@ -126,15 +131,16 @@ func _draw() -> void:
 var sag_ort := Rect2()             # wo die Meldung zuletzt wirklich gemalt wurde, für die Tests
 func _meldung(a: Rect2, hoch: bool) -> void:
 	sag_ort = Rect2(); if _sag_t <= 0: return
-	var li := 58.0 if hoch and g.viele() and not g.sp.faehrt else 0.0; var mx := size.x / 2 + li / 2; var z := 20; while breit(text, _sag, z) > a.size.x - 50 - li and z > 12: z -= 1
+	var li := 58.0 if hoch and g.viele() and not g.sp.faehrt and not g.hand() else 0.0; var mx := size.x / 2 + li / 2; var z := 20 if not g.hand() else 17; while breit(text, _sag, z) > a.size.x - 50 - li and z > 12: z -= 1
 	var b := breit(text, _sag, z) + 34; var al := minf(1, _sag_t * 3); var y := size.y * (.36 if hoch else .34)
-	if size.y <= 480 and g.hand() and funk_t < 6.0 and g.stand == "spiel" and not g.sp.faehrt: y = a.end.y - 160
+	if g.hand(): y = maxf(pult.frei.position.y + 2, size.y * (.27 if hoch else .24))
 	sag_ort = Rect2(mx - b / 2, y, b, 40); kasten(sag_ort, Color(TIN, .85 * al), 20); tx(text, Vector2(mx - b / 2 + 17, y + 27), _sag, z, Color(HELL, al))
 func _knopf(n: String, r: Rect2, t: String, c: Color, z: int) -> void: _kn[n] = r.grow(6); kasten(Rect2(r.position + Vector2(0, 4), r.size), TIN, 23); kasten(r, c, 23); tx(fett, r.position + Vector2(0, r.size.y / 2 + z * .37), t, z, TIN, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 ## Sprechblasen über den Bewohnern
 func _blasen() -> void:
-	var a := flaeche(); var hoch := size.x < size.y; var spalte := g.viele() and size.y > 480 and not (g.sp.faehrt and hoch); var R := Rect2(a.position + Vector2(66 if spalte else 8, _kart + (14 if size.y > 480 else 62) + (62 if g.rennen.an and hoch else 44 if hoch else 0)), Vector2.ZERO); R.end = Vector2(a.end.x - (8 if hoch else 60), a.end.y - ((306 + mehr() if hoch else 120.0) if g.hand() else 120.0))
-	var alt: Array[Rect2] = []; var my := size.y * (.36 if hoch else .34)      # die Meldung in der Mitte bleibt lesbar
+	var a := flaeche(); var hoch := size.x < size.y; var spalte := g.viele() and size.y > 480 and not (g.sp.faehrt and hoch); var R := pult.frei
+	if not g.hand(): R = Rect2(a.position + Vector2(66 if spalte else 8, _kart + (14 if size.y > 480 else 62) + (62 if g.rennen.an and hoch else 44 if hoch else 0)), Vector2.ZERO); R.end = Vector2(a.end.x - (8 if hoch else 60), a.end.y - 120.0)
+	var alt: Array[Rect2] = []; var my := size.y * (.36 if hoch else .34) if not g.hand() else maxf(R.position.y + 2, size.y * (.27 if hoch else .24))      # die Meldung in der Mitte bleibt lesbar
 	for x in g.leute:
 		if x.satz_t <= 0 or x.position.distance_to(g.sp.position) > 14: continue
 		var o: Vector3 = x.position + Vector3(0, 1.55 * x.scale.y, 0); if g.sp.cam.is_position_behind(o): continue
@@ -147,20 +153,21 @@ func _blasen() -> void:
 		if absf(p.x - q.get_center().x) < b / 2 - 14 and absf(p.y - 46 - q.position.y) < 4: _zi.draw_colored_polygon(PackedVector2Array([Vector2(p.x - 7, q.end.y - 2), Vector2(p.x + 7, q.end.y - 2), Vector2(p.x, q.end.y + 9)]), Color(HELL, k))
 		kasten(q, Color(HELL, k), 16); tx(text, q.position + Vector2(12, 21), x.satz, z, Color(TIN, k))
 func _kreuz() -> void:
-	var c := size / 2; var fo := g.fo; var k := g.nacht_.visier; var f := KOR if g.saugen or k or not fo.ok else Color(Welt.FARBE[g.mat]); var r := 11.0 + (sin(g.t * 30) * 2 if g.saugen or g.spruehen else 0.0) + (4.0 if k else 0.0)
-	zei("ringdick", c, r / .8, Color(TIN, .55)); zei("ringduenn", c, r / .8, KOR if k or not fo.ok else HELL); kreis(c, 3.4, TIN); kreis(c, 2.4, f)
+	var c := size / 2 if not g.hand() else pult.kreuz(); var fo := g.fo; var k := g.nacht_.visier; var f := KOR if g.saugen or k or not fo.ok else Color(Welt.FARBE[g.mat]); var r := 11.0 + (sin(g.t * 30) * 2 if g.saugen or g.spruehen else 0.0) + (4.0 if k else 0.0)
+	if not g.hand() or g.hd.zeig == null and fo.fest.is_empty(): zei("ringdick", c, r / .8, Color(TIN, .55)); zei("ringduenn", c, r / .8, KOR if k or not fo.ok else HELL); kreis(c, 3.4, TIN); kreis(c, 2.4, f)
 	if k:      # Kante im Visier: wie rund ist sie schon?
 		var b := 74.0; var p := c + Vector2(-b / 2, 26); kasten(Rect2(p - Vector2(3, 3), Vector2(b + 6, 14)), Color(TIN, .85), 7); kasten(Rect2(p, Vector2(b, 8)), Color(HELL, .25), 4); kasten(Rect2(p, Vector2(maxf(8, b * k.leben / k.voll), 8)), KOR, 4); return
 	# Was entsteht hier gerade, oder was könnte man einsaugen?
 	var s := fo.text; var gut := fo.ok; if s == "" and not g.spruehen and not (g.sp.faehrt and not g.saugen): s = g.gegenname(); gut = true
 	if s == "": return
-	var ko: int = fo.plan.get("k", 0) if fo.text != "" and gut else 0; var z := 15; var li := 62.0 if size.x < size.y and g.viele() and (fo.fest.is_empty() or not g.hand()) else 6.0; while breit(text, s, z) + (52 + breit(text, str(ko), z) if ko else 26.0) > size.x - li - 8 and z > 11: z -= 1
+	var ko: int = fo.plan.get("k", 0) if fo.text != "" and gut else 0; var z := 15; var li := 62.0 if size.x < size.y and g.viele() and not g.hand() else 6.0; while breit(text, s, z) + (52 + breit(text, str(ko), z) if ko else 26.0) > size.x - li - 8 and z > 11: z -= 1
 	var b := breit(text, s, z) + 26 + (breit(text, str(ko), z) + 26 if ko else 0.0); var p := Vector2(clampf(c.x - b / 2, li, maxf(li, size.x - b - 6)), c.y + 26); kasten(Rect2(p, Vector2(b, 28)), Color(TIN if gut else Color("8f2a24"), .82), 14); tx(text, p + Vector2(13, 19), s, z, HELL)
 	if ko: var q := p + Vector2(b - 19 - breit(text, str(ko), z), 14); kreis(q, 6, Color(Welt.FARBE[g.mat])); tx(text, q + Vector2(10, 5), str(ko), z, GELB)
 ## Woher die Kanten kommen
 func _rotpfeil(a: Rect2) -> void:
 	var n := g.nacht_; if not n.warnt() and not (n.laeuft and n.kanten.is_empty()): return
-	var o := n.tor() + Vector3(0, 2.5, 0); var c := g.sp.cam; var hinten := c.is_position_behind(o); var p := c.unproject_position(o); var r := a.grow(-54); var ob := maxf(90, _kart + 40) + (62 if size.y <= 480 and g.hand() and funk_t < 6.0 else 0); r.position += Vector2(52, ob); r.size -= Vector2(78, 130 + ob)
+	var o := n.tor() + Vector3(0, 2.5, 0); var c := g.sp.cam; var hinten := c.is_position_behind(o); var p := c.unproject_position(o); var r := a.grow(-54); var ob := maxf(90, _kart + 40); r.position += Vector2(52, ob); r.size -= Vector2(78, 130 + ob)
+	if g.hand(): r = pult.innen(24)
 	if hinten or not r.has_point(p): var q := (p - size / 2) * (-1.0 if hinten else 1.0); q = q.normalized() * size.length(); p = (size / 2 + q).clamp(r.position, r.end)
 	var w := 15 + sin(g.t * 6) * 2.5; _zi.draw_rect(Rect2(p - Vector2.ONE * (w + 3), Vector2.ONE * (w + 3) * 2), HELL); _zi.draw_rect(Rect2(p - Vector2.ONE * w, Vector2.ONE * w * 2), Color("e23b2e")); _zi.draw_colored_polygon(PackedVector2Array([p + Vector2(-8, -5), p + Vector2(8, -5), p + Vector2(0, 9)]), HELL)
 ## Urklecks, Murmeln, Tageszeit und eigene Ecken auf einen Blick
@@ -168,7 +175,6 @@ var _kl := Rect2()
 func _klecks(a: Rect2, hoch: bool) -> void:
 	var n := g.nacht_; _kl = Rect2(); if not n.visible or not g.au.vorbei(1) or g.rennen.an: return
 	var b := 256.0; var h := 38.0; var p := a.position + Vector2(10, _kart + 12); if not hoch: p = Vector2(maxf(a.position.x + 10 + minf(a.size.x - 76, 470) + 10, a.end.x - 60 - b), a.position.y + 10); if p.x + b > a.end.x - 56: p = a.position + Vector2(66 if size.y > 480 else 10, _kart + (12 if size.y > 480 else 58))
-	if not hoch and size.y <= 480 and g.hand() and funk_t < 6.0 and p.y > _kart: return      # kleinste Handys quer: die Funktionen gehen kurz vor
 	_kl = Rect2(p, Vector2(b, h)); kasten(Rect2(p + Vector2(0, 3), _kl.size), Color(TIN, .5), 19); kasten(_kl, HELL, 19)
 	# Uhr: gelber Bogen für den Tag, dunkler für die Nacht
 	var m := p + Vector2(20, 19); var ge := Nacht.TAG + Nacht.NACHT; var u := g.tageszeit / ge; zei("uhr", m, 13.4); var w := -PI / 2 + TAU * u; kreis(m + Vector2(cos(w), sin(w)) * 11, 4.2, KOR if n.warnt() or n.laeuft else TIN)
@@ -182,22 +188,22 @@ func _klecks(a: Rect2, hoch: bool) -> void:
 	var mm := p + Vector2(156, 19); kreis(mm, 9, Color("8f7fe0")); kreis(mm + Vector2(2, 2), 4, Color("7ef0c8")); kreis(mm + Vector2(-3, -4), 2.4, Color.WHITE); tx(fett, mm + Vector2(13, 6), str(n.murmeln), 16, TIN)
 	for i in 3: var e := p + Vector2(212 + i * 13, 19); if i < n.ecken: _zi.draw_rect(Rect2(e - Vector2(5, 5), Vector2(10, 10)), Color("e23b2e"))
 	else: kreis(e, 5, TUE)
-func _auftrag(a: Rect2, x: Dictionary, hoch: bool) -> void:
+func _auftrag(a: Rect2, x: Dictionary) -> void:
 	var b := minf(a.size.x - 76, 470); var z := 18 if b > 380 else 16; var zt := 14; var h1 := text.get_multiline_string_size(x.t, HORIZONTAL_ALIGNMENT_LEFT, b - 78, z).y; var h2 := text.get_multiline_string_size(x.tipp, HORIZONTAL_ALIGNMENT_LEFT, b - 78, zt).y; var h := h1 + h2 + 20 + (12 if x.k >= 0 else 0); var k := 1 - pow(1 - minf(1, neu_t * 2), 3); var p := a.position + Vector2(10, 10 - (1 - k) * (h + 30))
 	_kart = h + 10
 	kasten(Rect2(p + Vector2(0, 3), Vector2(b, h)), Color(TIN, .5), 24); kasten(Rect2(p, Vector2(b, h)), HELL, 24); var m := p + Vector2(34, minf(h / 2, 40)); _kopf(m, x.wer)
 	_zi.draw_multiline_string(text, p + Vector2(66, 10 + z), x.t, HORIZONTAL_ALIGNMENT_LEFT, b - 78, z, -1, TIN); _zi.draw_multiline_string(text, p + Vector2(66, 12 + h1 + zt), x.tipp, HORIZONTAL_ALIGNMENT_LEFT, b - 78, zt, -1, Color("8a5f6e"))
 	if x.k >= 0: var r := Rect2(p + Vector2(66, h - 15), Vector2(b - 90, 7)); kasten(r, Color(TIN, .14), 4); if x.k > .02: kasten(Rect2(r.position, Vector2(maxf(7, r.size.x * x.k), 7)), TUE, 4)
-func _kopf(m: Vector2, wer: String) -> void:
-	var f: Color = {"Rita": Color("ff8a5c"), "Ole": Color("5f8fd0"), "Kiri": Color("7fc7e8"), "Bo": Color("8fcf7a"), "Mina": Color("e8a0d0"), "Frau Asch": Color("d85a6a"), "Bruno": Color("ffc53d"), "Nuri": Color("c9b8f5"), "Urklecks": Color("ffb02e")}.get(wer, KOR); kreis(m, 24, f); kreis(m + Vector2(0, 3), 15, Color("ffd9b8")); for s in [-6, 6]: kreis(m + Vector2(s, 1), 2.4, TIN)
-	zei("lachen", m + Vector2(0, 7.5), 6.4, TIN); if wer in ["Rita", "Ole"]: zei("helm", m + Vector2(0, -12), 20)
+func _kopf(m: Vector2, wer: String, s := 1.0) -> void:
+	var f: Color = {"Rita": Color("ff8a5c"), "Ole": Color("5f8fd0"), "Kiri": Color("7fc7e8"), "Bo": Color("8fcf7a"), "Mina": Color("e8a0d0"), "Frau Asch": Color("d85a6a"), "Bruno": Color("ffc53d"), "Nuri": Color("c9b8f5"), "Urklecks": Color("ffb02e")}.get(wer, KOR); kreis(m, 24 * s, f); kreis(m + Vector2(0, 3) * s, 15 * s, Color("ffd9b8")); for x: float in [-6.0, 6.0]: kreis(m + Vector2(x, 1) * s, 2.4 * s, TIN)
+	zei("lachen", m + Vector2(0, 7.5) * s, 6.4 * s, TIN); if wer in ["Rita", "Ole"]: zei("helm", m + Vector2(0, -12) * s, 20 * s)
 func _bogen(m: Vector2, r: float, a: float, b: float) -> PackedVector2Array:
 	var o := PackedVector2Array()
 	for i in 13: var k := lerpf(a, b, i / 12.0); o.append(m + Vector2(cos(k), sin(k)) * r)
 	return o
 func _wegweiser(a: Rect2, x: Dictionary) -> void:
 	var rz: Variant = g.rennen.ziel(); if rz == null and not x.has("ort"): return
-	var o: Vector3 = rz if rz != null else x.ort; var d := o.distance_to(g.sp.auge()); var c := g.sp.cam; var hinten := c.is_position_behind(o); var p := c.unproject_position(o); var r := a.grow(-60); var ob := 60.0 if size.x > size.y else maxf(104.0, _kart + 44); r.position.y += ob; r.size.y -= ob + 90; var drin := not hinten and r.has_point(p)
+	var o: Vector3 = rz if rz != null else x.ort; var d := o.distance_to(g.sp.auge()); var c := g.sp.cam; var hinten := c.is_position_behind(o); var p := c.unproject_position(o); var r := a.grow(-60); var ob := 60.0 if size.x > size.y else maxf(104.0, _kart + 44); r.position.y += ob; r.size.y -= ob + 90; r = pult.innen(22) if g.hand() else r; var drin := not hinten and r.has_point(p)
 	if drin and d < 4: return
 	if not drin: var q := (p - size / 2) * (-1.0 if hinten else 1.0); q = q.normalized() * size.length(); p = (size / 2 + q).clamp(r.position, r.end)
 	else: p.y += sin(g.t * 4) * 5
@@ -208,10 +214,9 @@ func _blase(p: Vector2, r: float, c: Color, an := false) -> void:
 	kreis(p, r + 2, TIN); kreis(p, r, c); kreis(p + Vector2(-r * .33, -r * .38), r * .22, Color(1, 1, 1, .55))
 func _vorrat(a: Rect2, hoch: bool) -> void:
 	var L := g.vorrat(); if L.is_empty(): return
-	var hand := g.hand(); var mx := 8 if hoch or hand else 12
+	var mx := 8 if hoch else 12
 	if L.size() > mx: var i0 := clampi(L.find(g.mat) - mx / 2, 0, L.size() - mx); L = L.slice(i0, i0 + mx)      # nur die Nachbarn des gewählten Stoffs
-	var n := L.size(); var s := minf(50.0 if not hand else 46.0, (a.size.x - 30 if hoch or not hand else a.size.x - 420 - (gr() - 1) * 520) / n); var rr := minf(17.0, s * .42); var x0 := size.x / 2 - (n - 1) * s / 2; var y := a.end.y - 40
-	if hoch and hand: y = a.end.y - 236 - mehr()
+	var n := L.size(); var s := minf(50.0, (a.size.x - 30) / n); var rr := minf(17.0, s * .42); var x0 := size.x / 2 - (n - 1) * s / 2; var y := a.end.y - 40
 	for i in n:
 		var m: int = L[i]; var p := Vector2(x0 + i * s, y - (6 if m == g.mat else 0)); _stoff(p, rr, m, m == g.mat); var fu := minf(1, g.lager.get(m, 0) / float(g.tank())); if g.besuch == "": if fu > .03: zei("voll%d" % ceili(fu * 16), p, (rr + 2) / .9, GELB if fu >= 1 else TUE)
 		_kn["m%d" % m] = Rect2(p - Vector2(s / 2, 25), Vector2(s, 56)); if Spiel.werk: continue
@@ -222,18 +227,15 @@ func _vorrat(a: Rect2, hoch: bool) -> void:
 func _wahl() -> bool: return g.viele() and not g.sp.faehrt
 func _formen(a: Rect2, hoch: bool) -> void:
 	if g.sp.faehrt and hoch: return
-	var gross := size.y > 480; var F := range(Former.WAFFEN.size()).filter(g.form_da); var n := F.size(); var x := a.position.x + (32.0 if gross else 34.0); var y := a.position.y + _kart + (36.0 if gross else 28.0) + (46.0 if gross and _kl.size.x and _kl.position.y > a.position.y + 20 else 0.0); var platz := (a.end.y - y - (200 + mehr() if g.hand() else 90.0)) if gross else minf(520.0, a.size.x - 120); var schmal := hoch and g.hand(); if schmal: platz = a.end.y - y - 290 - mehr()
-	var s := minf(54.0 if gross else 46.0, platz / (maxi(n - 1, 1) if schmal else n + 1)); var r := s * .40; var fest := not g.fo.fest.is_empty(); var L: Array = g.fo.arten(); var fu: int = g.fo.wahl.get(g.form, 0) % L.size()
-	if n > 1 and not (fest and g.hand()):
+	var gross := size.y > 480; var F := range(Former.WAFFEN.size()).filter(g.form_da); var n := F.size(); var x := a.position.x + (32.0 if gross else 34.0); var y := a.position.y + _kart + (36.0 if gross else 28.0) + (46.0 if gross and _kl.size.x and _kl.position.y > a.position.y + 20 else 0.0); var platz := (a.end.y - y - 90.0) if gross else minf(520.0, a.size.x - 120)
+	var s := minf(54.0 if gross else 46.0, platz / (n + 1)); var r := s * .40; var fest := not g.fo.fest.is_empty(); var L: Array = g.fo.arten(); var fu: int = g.fo.wahl.get(g.form, 0) % L.size()
+	if n > 1:
 		for j in n:
 			var i: int = F[j]; var p := Vector2(x + (0.0 if gross else j * s), y + (j * s if gross else 0.0)); _kn["f%d" % i] = Rect2(p - Vector2.ONE * s / 2, Vector2.ONE * s); var an := i == g.form; if an and neu_form > 0: kreis(p, r + 6 + sin(g.t * 9) * 3, KOR)
 			kreis(p, r + 2, TIN); kreis(p, r, GELB if an else HELL); _fb(["strang", "kuppel", "wand", "bruecke", "turm", "roehre", "tuer", "glaetten", "versetzen", "moebel"][i], p, r)
-			if not g.hand(): kreis(p + Vector2(r * .8, -r * .8), 8, TIN); tx(text, p + Vector2(r * .8 - 8, -r * .8 + 4), str((i + 1) % 10), 11, HELL, HORIZONTAL_ALIGNMENT_CENTER, 16)
-		if g.hand() and L.size() > 1 and funk_t < 6.0 and not fest:      # am Handy klappen die Funktionen neben dem Aufsatz auf
-			var j := F.find(g.form); var o := Vector2(x + s * .5 + 30, y + j * s) if gross else Vector2(x + 4, y + 48); var w := minf(48.0, (a.end.x - o.x - 24) / L.size()); kasten(Rect2(o - Vector2(26, 25), Vector2(w * (L.size() - 1) + 52, 50)), Color(TIN, .85), 25)
-			for i in L.size(): _funkknopf(i, L[i], o + Vector2(i * w, 0), minf(20, w * .43), i == fu, w)
+			kreis(p + Vector2(r * .8, -r * .8), 8, TIN); tx(text, p + Vector2(r * .8 - 8, -r * .8 + 4), str((i + 1) % 10), 11, HELL, HORIZONTAL_ALIGNMENT_CENTER, 16)
 	if g.w.rueck.size() and not fest:
-		var i := n if n > 1 else 0; var p := Vector2(x + (0.0 if gross else i * s + 6), y + (i * s + 4 if gross else 0.0)); if schmal: r = 19; s = 48; p = Vector2(a.end.x - 28, a.position.y + 124)
+		var i := n if n > 1 else 0; var p := Vector2(x + (0.0 if gross else i * s + 6), y + (i * s + 4 if gross else 0.0))
 		_kn["zurueck"] = Rect2(p - Vector2.ONE * s / 2, Vector2.ONE * s); kreis(p, r, Color(TIN, .75)); zei("zurueck", p, r * .9, HELL)
 	if fest: _feinpult(a, hoch); return
 	if not _wahl(): return
@@ -244,8 +246,8 @@ func _formen(a: Rect2, hoch: bool) -> void:
 	else:
 		if not g.fo.art() in [Former.LOCH, Former.BOHR] and (g.fo.art() != Former.PINSEL or f == "faerben") and f != "graben": t += " aus " + Welt.NAME[g.mat]
 		t += "   " + g.fo.vorgabe()
-	var rand_ := 118.0 if schmal else 0.0; var z := 17; while breit(text, t, z) + (84 if pf else 40) > a.size.x - rand_ and z > 12: z -= 1
-	var b := maxf(190.0, breit(text, t, z) + (84 if pf else 40)); var q := Rect2(size.x / 2 - b / 2, a.end.y - (116 if not schmal else 306 + mehr()), b, 36); kasten(q, Color(TIN, .85), 18); tx(text, q.position + Vector2(0, 24), t, z, HELL, HORIZONTAL_ALIGNMENT_CENTER, b)
+	var z := 17; while breit(text, t, z) + (84 if pf else 40) > a.size.x and z > 12: z -= 1
+	var b := maxf(190.0, breit(text, t, z) + (84 if pf else 40)); var q := Rect2(size.x / 2 - b / 2, a.end.y - 116, b, 36); kasten(q, Color(TIN, .85), 18); tx(text, q.position + Vector2(0, 24), t, z, HELL, HORIZONTAL_ALIGNMENT_CENTER, b)
 	if pf:
 		for e in [-1.0, 1.0]:
 			var m := q.get_center() + Vector2(e * (b / 2 - 18), 0); _kn["mo-" if e < 0 else "mo+"] = Rect2(m - Vector2(24, 24), Vector2(48, 48))
@@ -253,9 +255,9 @@ func _formen(a: Rect2, hoch: bool) -> void:
 			else: zei("plus" if e > 0 else "minus", m, 8, GELB)
 	# Feinbau an oder aus
 	var m := Vector2(q.end.x + 27, q.get_center().y); if g.fo.art() in [Former.MALEN, Former.PINSEL]: m.x = -99
-	if m.x > 0: _kn["fein"] = Rect2(m - Vector2(25, 25), Vector2(50, 50)); kreis(m, 20, TIN); kreis(m, 18, GELB if g.fo.fein else HELL); zei("regler", m, 10, TIN); if not g.hand(): kreis(m + Vector2(14, -14), 8, TIN); tx(text, m + Vector2(6, -10), "C", 11, HELL, HORIZONTAL_ALIGNMENT_CENTER, 16)
+	if m.x > 0: _kn["fein"] = Rect2(m - Vector2(25, 25), Vector2(50, 50)); kreis(m, 20, TIN); kreis(m, 18, GELB if g.fo.fein else HELL); zei("regler", m, 10, TIN); kreis(m + Vector2(14, -14), 8, TIN); tx(text, m + Vector2(6, -10), "C", 11, HELL, HORIZONTAL_ALIGNMENT_CENTER, 16)
 	# Am Rechner stehen alle Funktionen des Aufsatzes über der Beschriftung
-	if not g.hand() and L.size() > 1:
+	if L.size() > 1:
 		var w := 48.0; var o := Vector2(size.x / 2 - (L.size() - 1) * w / 2, q.position.y - 30); kasten(Rect2(o - Vector2(28, 25), Vector2(w * (L.size() - 1) + 56, 50)), Color(TIN, .6), 25)
 		for i in L.size(): _funkknopf(i, L[i], o + Vector2(i * w, 0), 20, i == fu, w)
 		var k := o + Vector2(L.size() * w - 8, 0); kreis(k, 11, TIN); tx(text, k + Vector2(-11, 5), "Q", 13, HELL, HORIZONTAL_ALIGNMENT_CENTER, 22)
@@ -263,29 +265,24 @@ func _fb(f: String, p: Vector2, r: float) -> void: zei(f, p, r); if f == "faerbe
 func _funkknopf(i: int, f: String, p: Vector2, r: float, an: bool, w: float) -> void: _kn["u%d" % i] = Rect2(p - Vector2(w / 2, 26), Vector2(w, 52)); kreis(p, r, GELB if an else HELL); _fb(f, p, r)
 ## Regler für das festgesetzte Stück: am Handy zum Tippen, am Rechner mit Tasten
 func _feinpult(a: Rect2, hoch: bool) -> void:
-	var fo := g.fo; var L := fo.regler(); var hand := g.hand(); var n := L.size(); var sp := 3 if hoch and (hand or size.x < 700) else 4 if hand else n; var ze := ceili(n / float(sp)); var li := (a.size.x - 340) if hand and not hoch else a.size.x - 16.0; var w := minf(134.0, li / sp); var h := 48.0; var y0 := a.end.y - (24.0 if not hand else 12.0) - ze * h; if hand and hoch: y0 = a.end.y - 206 - mehr() - ze * h
-	var x0 := size.x / 2 - minf(n, sp) * w / 2; kasten(Rect2(x0 - 6, y0 - 6, minf(n, sp) * w + 12, ze * h + 12), Color(TIN, .82), 26); var tl := "Einstellen, dann Bauen" if hand else "Einstellen, dann links klicken. Rechts verwirft"; rand(text, Vector2(0, y0 - 16), tl, HORIZONTAL_ALIGNMENT_CENTER, size.x, 15, 6, TIN); tx(text, Vector2(0, y0 - 16), tl, 15, HELL, HORIZONTAL_ALIGNMENT_CENTER, size.x)
+	var fo := g.fo; var L := fo.regler(); var n := L.size(); var sp := 3 if hoch and size.x < 700 else n; var ze := ceili(n / float(sp)); var li := a.size.x - 16.0; var w := minf(134.0, li / sp); var h := 48.0; var y0 := a.end.y - 24.0 - ze * h
+	var x0 := size.x / 2 - minf(n, sp) * w / 2; kasten(Rect2(x0 - 6, y0 - 6, minf(n, sp) * w + 12, ze * h + 12), Color(TIN, .82), 26); var tl := "Einstellen, dann links klicken. Rechts verwirft"; rand(text, Vector2(0, y0 - 16), tl, HORIZONTAL_ALIGNMENT_CENTER, size.x, 15, 6, TIN); tx(text, Vector2(0, y0 - 16), tl, 15, HELL, HORIZONTAL_ALIGNMENT_CENTER, size.x)
 	var masse := L.filter(func(k: String) -> bool: return k in ["l", "r", "h", "w"])
 	for i in n:
 		var k: String = L[i]; var q := Rect2(x0 + (i % sp) * w + 3, y0 + (i / sp) * h + 3, w - 6, h - 6); kasten(q, Color(HELL, .13), 21); var c := q.get_center(); var t: String = Former.REGLER[k]
 		for e: float in [-1.0, 1.0]: var m := c + Vector2(e * (q.size.x / 2 - 20), 0); kreis(m, 15, HELL); zei("plus" if e > 0 else "minus", m, 7, TIN); _kn[("fe-" if e < 0 else "fe+") + k] = Rect2(Vector2(c.x - (w / 2 if e < 0 else 0.0), c.y - h / 2), Vector2(w / 2, h))
-		var hi: String = "" if hand else "Rad" if masse and k == masse[0] else "Umsch. Rad" if masse.size() > 1 and k == masse[1] else {"x": " ", "z": " ", "v": "Umsch.      ", "d": "R", "w": "X"}.get(k, ""); tx(text, Vector2(q.position.x, c.y + (1 if hi else 5)), t, 13, HELL, HORIZONTAL_ALIGNMENT_CENTER, q.size.x); if hi: tx(text, Vector2(q.position.x, c.y + 14), hi, 11, GELB, HORIZONTAL_ALIGNMENT_CENTER, q.size.x)
-		if not hand and k in ["x", "z", "v"]:      # Pfeiltasten gemalt, die Schrift hat keine
+		var hi: String = "Rad" if masse and k == masse[0] else "Umsch. Rad" if masse.size() > 1 and k == masse[1] else {"x": " ", "z": " ", "v": "Umsch.      ", "d": "R", "w": "X"}.get(k, ""); tx(text, Vector2(q.position.x, c.y + (1 if hi else 5)), t, 13, HELL, HORIZONTAL_ALIGNMENT_CENTER, q.size.x); if hi: tx(text, Vector2(q.position.x, c.y + 14), hi, 11, GELB, HORIZONTAL_ALIGNMENT_CENTER, q.size.x)
+		if k in ["x", "z", "v"]:      # Pfeiltasten gemalt, die Schrift hat keine
 			var m := c + Vector2(17 if k == "v" else 0, 10); for e: float in [-1.0, 1.0]: zei(("links" if e < 0 else "rechts") if k == "x" else "hoch" if e < 0 else "runter", m + (Vector2(e, 0) if k == "x" else Vector2(0, e)) * 5, 5, GELB)
-func _stick(a: Rect2) -> void:
-	var li: bool = g.einst.links; var o := g.stick_o if g._finger.values().has("stick") else Vector2(a.position.x + 86 if not li else a.end.x - 86, a.end.y - 92); kreis(o, 52, Color(TIN, .28)); _zi.draw_arc(o, 52, 0, TAU, 40, Color(HELL, .6), 3, true); kreis(o + Vector2(g.stick.x, -g.stick.y) * 34, 23, Color(HELL, .85))
-func _finger(a: Rect2, hoch: bool) -> void:
-	var k := gr(); var li: bool = g.einst.links
-	var f: String = g.fo.form(); var fest := not g.fo.fest.is_empty(); var st: String = "Bauen"
-	if g.nacht_.visier: st = "Sprühen"
-	elif fest: st = "Bauen"
-	elif f == "versetzen": st = "Absetzen" if g.fo.last else "Nehmen"
-	else: st = {"strang": "Sprühen", "weg": "Ziehen", "zaun": "Ziehen", "moebel": "Stellen", "stempel": "Stellen", "kopieren": "Kopieren", "fahrzeug": "Räder", "tuer": "Schnitt", "fenster": "Schnitt", "loch": "Schnitt", "kappen": "Schnitt", "tunnel": "Bohren", "graben": "Graben"}.get(f, "Kneten" if g.fo.art() == Former.PINSEL else "Bauen")
-	for e: Array in [["spr", Vector2(-62, -72), 42.0, Color(Welt.FARBE[g.mat]), st, g.spruehen], ["sau", Vector2(-150, -50), 33.0, KOR, "Weg" if fest else "Zurück" if g.fo.last else "Saugen", g.saugen], ["hopp", Vector2(-52, -160), 27.0, HELL, "Hupe" if g.sp.faehrt and g.sp.faehrt.art != "flitzer" else "Hopp", false]]:
-		var v: Vector2 = e[1] * k; var p := Vector2(a.end.x + v.x if not li else a.position.x - v.x, a.end.y + v.y); var r: float = e[2] * k; _kn[e[0]] = Rect2(p - Vector2.ONE * (r + 6), Vector2.ONE * (r + 6) * 2); kreis(p, r + 3, TIN); kreis(p, r * (.92 if e[5] else 1.0), e[3]); var z := int((14 if e[2] > 30 else 12) * k); tx(text, p + Vector2(-r, z * .36), e[4], z, TIN, HORIZONTAL_ALIGNMENT_CENTER, r * 2)
+## Welcher Knopf liegt unter dem Finger? Bei Überschneidungen der kleinere, bei gleich großen der nähere
 func knopf_bei(p: Vector2) -> String:
-	for n: String in ["spr", "sau", "hopp", "u0", "u1", "u2", "u3", "u4", "u5"] + _kn.keys(): if _kn.has(n) and (_kn[n] as Rect2).has_point(p): return n
-	return ""
+	var L := _kn.keys().filter(func(n: String) -> bool: return (_kn[n] as Rect2).has_point(p)); if L.is_empty(): return ""
+	var kl := INF; for n: String in L: kl = minf(kl, (_kn[n] as Rect2).get_area())
+	var o := ""; var d := INF
+	for n: String in L:
+		var q: Rect2 = _kn[n]; var w := q.get_center().distance_to(p)
+		if q.get_area() < kl * 2.6 and w < d: d = w; o = n
+	return o
 
 func _zbild(p: Vector2, z: String, r: float) -> void:
 	match z:
@@ -398,10 +395,13 @@ func _erfolge(r: Rect2, hoch: bool) -> void:
 func _optionen(r: Rect2, hoch: bool) -> void:
 	var e := g.einst; var K := [["heim", "Zurück zu meiner Insel", GELB] if g.besuch != "" else ["teile", "Insel als Link teilen", GELB], ["e_grafik", "Grafik: " + ["Auto", "Schön", "Schnell"][e.grafik]], ["e_blick", "Umschauen: " + ["Langsam", "Normal", "Schnell"][e.blick]], ["e_musik", "Musik: " + ("An" if e.musik else "Aus")], ["e_friedlich", "Kanten: " + ("Aus, nur bauen" if e.friedlich else "An")]]
 	if Spiel.werk: K[0] = ["werkzu", "Werkstatt verlassen", GELB]; K[4] = ["kanten", "Drei Kanten rufen"]
-	if g.hand(): K.append_array([["e_vibra", "Vibration: " + ("An" if e.vibra else "Aus")], ["e_gross", "Knöpfe: " + ("Groß" if e.gross else "Normal")], ["e_links", "Sprühen mit: " + ("Links" if e.links else "Rechts")]])
-	var n := 1 if hoch else 2; var b := (r.size.x - 32 - (n - 1) * 10) / n; var i := 0
+	if g.hand(): K.append_array([["e_lern", "Steuerung ansehen"], ["ton", "Ton: " + ("An" if Sfx.on else "Aus")], ["e_stellen", "Erst einstellen: " + ("An" if e.get("stellen", true) else "Aus")], ["e_selbst", "Selbst hüpfen: " + ("An" if e.get("selbst", true) else "Aus")], ["e_vibra", "Vibration: " + ("An" if e.vibra else "Aus")], ["e_gross", "Knöpfe: " + ("Groß" if e.gross else "Normal")], ["e_links", "Bauen mit: " + ("Links" if e.links else "Rechts")]])
+	var n := (1 if hoch else 2) if not g.hand() else 2 if hoch else 3; var b := (r.size.x - 32 - (n - 1) * 10) / n; var i := 0; var za := 56 if not g.hand() else 52
 	for k: Array in K:
-		var q := Rect2(r.position.x + 16, r.position.y + 72, r.size.x - 32, 54) if i == 0 else Rect2(r.position.x + 16 + ((i - 1) % n) * (b + 10), r.position.y + 140 + ((i - 1) / n) * 56, b, 46); _kn[k[0]] = q; kasten(q, k[2] if k.size() > 2 else Color(TIN, .09), 23); tx(text, q.position + Vector2(0, q.size.y / 2 + 6), k[1], 18 if i == 0 else 16, TIN, HORIZONTAL_ALIGNMENT_CENTER, q.size.x); i += 1
+		var q := Rect2(r.position.x + 16, r.position.y + 72, r.size.x - 32, 54) if i == 0 else Rect2(r.position.x + 16 + ((i - 1) % n) * (b + 10), r.position.y + (140 if not g.hand() else 134) + ((i - 1) / n) * za, b, 46)
+		var zz := 18 if i == 0 else 16
+		while breit(text, k[1], zz) > q.size.x - 12 and zz > 10: zz -= 1
+		_kn[k[0]] = q; kasten(q, k[2] if k.size() > 2 else Color(TIN, .09), 23); tx(text, q.position + Vector2(0, q.size.y / 2 + 6), k[1], zz, TIN, HORIZONTAL_ALIGNMENT_CENTER, q.size.x); i += 1
 	if g.hand(): return
 	var L := ["1 bis 0: Aufsatz,  Q: nächste Funktion,  C: Feinbau,  R: drehen,  Z: zurück", "Mausrad: Stoff, beim Drücken die Höhe.  Umschalt und Rad: Größe", "Kopien und Möbel wechseln mit X.  E mischt, F steigt ein"]
 	for j in L.size():
@@ -417,11 +417,12 @@ func _titel(a: Rect2, hoch: bool) -> void:
 	if g.besuch == "":      # alles ausprobieren, ohne den Spielstand anzufassen
 		var wb := 260.0; var q := Rect2(size.x / 2 - wb / 2, r.position.y - 56, wb, 40); _kn["werk"] = q.grow(5); kasten(Rect2(q.position + Vector2(0, 4), q.size), TIN, 20); kasten(q, Color("9fe0c8"), 20); tx(text, q.position + Vector2(0, 26), "Werkstatt: alles testen", 17, TIN, HORIZONTAL_ALIGNMENT_CENTER, wb)
 	if alt: var q := Rect2(size.x / 2 - 90, r.end.y + 14, 180, 36); _kn["neu"] = q.grow(4); kasten(q, Color(HELL, .92), 18); tx(text, q.position + Vector2(0, 24), "Neue Insel", 16, TIN, HORIZONTAL_ALIGNMENT_CENTER, 180)
+	elif g.hand() and hoch: var h := "Quer halten: mehr Sicht, mehr Platz"; var bh := breit(text, h, 16) + 30; kasten(Rect2(size.x / 2 - bh / 2, r.end.y + 16, bh, 32), Color(HELL, .92), 16); tx(text, Vector2(size.x / 2 - bh / 2 + 15, r.end.y + 38), h, 16, TIN)
 	elif not g.hand(): var h := "WASD laufen, Leertaste springen, links bauen, rechts saugen, 1 bis 0 und Q: Werkzeug"; var bh := breit(text, h, 15) + 28; kasten(Rect2(size.x / 2 - bh / 2, r.end.y + 16, bh, 30), Color(HELL, .92), 15); tx(text, Vector2(size.x / 2 - bh / 2 + 14, r.end.y + 36), h, 15, TIN)
 func tippe(p: Vector2) -> bool:
-	var n := ""
-	for k: String in ["ton", "neu", "start", "zu", "steig", "misch", "u0", "u1", "u2", "u3", "u4", "u5", "mo-", "mo+", "fein", "tab0", "tab1", "tab2"] + _kn.keys(): if _kn.has(k) and (_kn[k] as Rect2).has_point(p): n = k; break
+	var n := knopf_bei(p)
 	if n == "": return false
+	if g.hand() and pult.tippe(n): return true
 	match n:
 		"ton": Sfx.toggle()
 		"start": Sfx.play("klick"); g.los()
@@ -441,7 +442,7 @@ func tippe(p: Vector2) -> bool:
 		"tab0", "tab1", "tab2": buch_tab = int(n[3]); Sfx.play("klick")
 		"teile": Sfx.play("klick"); g.teile()
 		"heim": g.heim()
-		"e_grafik", "e_blick", "e_musik", "e_friedlich", "e_links", "e_gross", "e_vibra": g.stelle_ein(n.substr(2))
+		"e_grafik", "e_blick", "e_musik", "e_friedlich", "e_links", "e_gross", "e_vibra", "e_stellen", "e_selbst": g.stelle_ein(n.substr(2))
 		"misch": g.mische_auf()
 		_:
 			if n.begins_with("fe"): g.fo.stell(n.substr(3), 1 if n[2] == "+" else -1)
@@ -450,7 +451,6 @@ func tippe(p: Vector2) -> bool:
 			elif n[0] == "z": g.zutat(n.substr(1))
 			elif n[0] == "k": var q := n.substr(1).split(","); g.reise_zu(Vector2i(int(q[0]), int(q[1])))
 			elif n[0] == "f" and n.length() == 2:
-				if g.hand() and int(n[1]) == g.form and funk_t > 6.0 and g.fo.fest.is_empty(): funk_t = 0.0; Sfx.play("klick")
-				else: g.form_wahl(int(n[1]))
+				g.form_wahl(int(n[1]))
 			elif n[0] == "m": g.mat = int(n.substr(1)); Sfx.play("klick", -6)
 	return true

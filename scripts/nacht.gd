@@ -238,7 +238,7 @@ func _umgefallen() -> void:
 func im_visier(a: Vector3, r: Vector3, weit: float) -> Kante:
 	var b: Kante = null; var bl := weit
 	for k in kanten:
-		var c := k.mitte(); var l := (c - a).dot(r); if l < 0 or l > bl or (a + r * l).distance_to(c) > k.s * .72 + .22 + l * .02: continue
+		var c := k.mitte(); var l := (c - a).dot(r); if l < 0 or l > bl or (a + r * l).distance_to(c) > k.s * .72 + (.22 if not g.hand() else .5) + l * .02: continue
 		if g.ziel != null and a.distance_to(g.ziel) < l - k.s * .9: continue
 		b = k; bl = l
 	return b

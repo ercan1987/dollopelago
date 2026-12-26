@@ -40,6 +40,13 @@ func _malen() -> void:
 			"ringduenn": B.draw_arc(p, r * .8, 0, TAU, 80, Color.WHITE, r * .2, true)
 			"lachen": B.draw_arc(p - Vector2(0, r * .3), r * .8, .35, PI - .35, 30, Color.WHITE, r * .34, true); for s: float in [-1.0, 1.0]: kreis(p - Vector2(0, r * .3) + Vector2(cos(.35) * s, sin(.35)) * r * .8, r * .17, Color.WHITE)
 			"helm": B.draw_colored_polygon(_bogen(p + Vector2(0, r * .3), r * .84, PI, TAU), GELB); K_(p + Vector2(-r, r * .2), Vector2(r * 2, r * .22), GELB, 6)
+			"saugen":      # Trichter, in den Kugeln fallen
+				_weiss(p, r, [-.86, -.1, .86, -.1, .3, .46, .3, .95, -.3, .95, -.3, .46])
+				for e: Array in [[-.5, -.44, .17], [.08, -.72, .2], [.52, -.4, .14]]: kreis(p + Vector2(e[0], e[1]) * r, r * e[2], Color.WHITE)
+			"hopp":
+				_weiss(p, r, [0, -.9, .8, -.06, -.8, -.06]); K_(p + Vector2(-.27, -.12) * r, Vector2(.54, .52) * r, Color.WHITE, 3); K_(p + Vector2(-.62, .62) * r, Vector2(1.24, .24) * r, Color.WHITE, 7)
+			"haken": B.draw_polyline(PackedVector2Array([p + Vector2(-.78, .06) * r, p + Vector2(-.22, .62) * r, p + Vector2(.8, -.58) * r]), Color.WHITE, r * .36, true); for u: Vector2 in [Vector2(-.78, .06), Vector2(-.22, .62), Vector2(.8, -.58)]: kreis(p + u * r, r * .18, Color.WHITE)
+			"kiste": for x: float in [-.52, .52]: for y: float in [-.52, .52]: K_(p + Vector2(x - .4, y - .4) * r, Vector2(.8, .8) * r, Color.WHITE, 12)
 			"uhr": var ge := Nacht.TAG + Nacht.NACHT; var w := TAU * Nacht.TAG / ge; B.draw_arc(p, r * .82, -PI / 2, -PI / 2 + w, 60, GELB, 20, true); B.draw_arc(p, r * .82, -PI / 2 + w, PI * 1.5, 40, Color("4a4f8a"), 20, true)
 			_:
 				if n.begins_with("voll"): var k := int(n.substr(4)); B.draw_arc(p, r * .9, -PI / 2, -PI / 2 + TAU * k / 16.0, 40, Color.WHITE, r * .147, true)
@@ -51,6 +58,7 @@ func _punkte(p: Vector2, r: float, L: Array) -> PackedVector2Array:
 	for i in range(0, L.size(), 2): o.append(p + Vector2(L[i], L[i + 1]) * r)
 	return o
 func _zug(p: Vector2, r: float, L: Array, b: float) -> void: B.draw_polyline(_punkte(p, r, L), TIN, r * b, true)
+func _weiss(p: Vector2, r: float, L: Array) -> void: B.draw_colored_polygon(_punkte(p, r, L), Color.WHITE)
 func _flaeche(p: Vector2, r: float, L: Array, c := TIN) -> void: B.draw_colored_polygon(_punkte(p, r, L), c)
 ## Kleine Zeichen für jede Funktion der Pistole
 func _funkbild(f: String, p: Vector2, r: float) -> void:

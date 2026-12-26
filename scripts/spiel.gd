@@ -70,7 +70,7 @@ var sich := 0.0
 var stufe := 0
 var _lupe := .016
 var _lahm := 0.0
-var _finger := {}
+var hd := Hand.new()                # Fingersteuerung
 var stick := Vector2.ZERO
 var stick_o := Vector2.ZERO
 var _nah := false
@@ -123,7 +123,7 @@ static func umzug(von := OS.get_user_data_dir().get_base_dir() + "/Rohbau Insel/
 		for n in ["insel.dat", "insel.cfg", "insel2.dat", "insel2.cfg"]: if FileAccess.file_exists(von + n): DirAccess.copy_absolute(von + n, "user://" + n)
 	var f := FileAccess.open("user://umzug", FileAccess.WRITE); if f: f.store_string("fertig")
 func _ready() -> void:
-	umzug(); _browser(); add_child(w); add_child(sp); var probe := "--test" in OS.get_cmdline_user_args() and not "--sichern" in OS.get_cmdline_user_args(); var alt: bool = not frisch and not probe and not werk and (FileAccess.file_exists("user://insel2.dat") or FileAccess.file_exists("user://insel.dat"))
+	hd.g = self; umzug(); _browser(); add_child(w); add_child(sp); var probe := "--test" in OS.get_cmdline_user_args() and not "--sichern" in OS.get_cmdline_user_args(); var alt: bool = not frisch and not probe and not werk and (FileAccess.file_exists("user://insel2.dat") or FileAccess.file_exists("user://insel.dat"))
 	w.laden("res://assets/welt/insel.bin"); for z in Welt.N: _tiefe(z)
 	w.tief.clear(); add_child(de); de.bau(w); au.g = self; add_child(rennen); rennen.bau(self); add_child(wetter); wetter.bau(self); add_child(wild); wild.bau(self)
 	au.rita = mensch("Rita", "ff8a5c", "helm", 1.0, Vector2(4.6, 4.0)); au.ole = mensch("Ole", "5f8fd0", "suedwester", 1.1, Vector2(20, -15.6)); au.asch = mensch("Frau Asch", "d85a6a", "brille", 1.05, Vector2(-27.5, -15.0)); au.bruno = mensch("Bruno", "ffc53d", "imker", 1.2, Vector2(22.5, 20.5)); au.nuri = mensch("Nuri", "c9b8f5", "zopf", .8, Vector2(35, -32)); au.rita.redet = 99
@@ -157,14 +157,22 @@ func _browser() -> void:
 	if test_link != "": info.insel = test_link
 	if "--touch" in OS.get_cmdline_user_args(): info = {"coarse": true, "dpr": 1.0}
 func hand() -> bool: return info.get("coarse", false)
+var _tafel := true
 func _fit() -> void:
 	_browser(); var f := get_window(); var px := Vector2(f.size); var css := px / float(info.get("dpr", 1.0)); var m := minf(css.x, css.y); var k := clampf(430.0 / m, .55, 1.4) if m < 620 else clampf(760.0 / m, .6, 1.2)
+	_tafel = stand in ["titel", "misch", "buch"]; if hand() and not _tafel: k *= (372.0 / 430.0) if m < 620 else (620.0 / 760.0)      # beim Spielen ist alles größer: 1 Punkt ist etwa 1 Punkt des Handys
 	f.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS; f.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND; f.content_scale_size = Vector2i(css * k); hud.safe_k = k
 	get_viewport().scaling_3d_scale = clampf(sqrt((1.4 if hand() else 2.6) / (px.x * px.y / 1e6)) * [1.0, 1.0, .8, .62][mini(3, stufe)], .35, 1.0); sonne.shadow_enabled = stufe < 1 and not hand(); get_viewport().msaa_3d = Viewport.MSAA_2X if stufe < 2 else Viewport.MSAA_DISABLED
 	get_viewport().mesh_lod_threshold = [2.0, 2.5, 4.0, 6.0][mini(3, stufe)] * (1.5 if hand() else 1.0)
 	de.gras.teil = [1.0, .8, .5, .25][mini(3, stufe)] * (.7 if hand() else 1.0)
-	sp.cam.fov = 72 if px.x > px.y else 88
-func los() -> void: stand = "spiel"; sp.cam.make_current(); au.rita.redet = 3; Sfx.song("insel" if einst.musik else ""); Sfx.loop("meer", true, -24); hud.neu_t = 0; if not hand(): Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	sp.cam.fov = (72 if not hand() else 62) if px.x > px.y else 88      # breite Handys sehen auch so weit genug, dafür ist alles größer
+## Am Handy bleibt ein Stück vor dem Bauen stehen, damit man es zurechtschieben kann. Beim ersten Mal kommt die kurze Einführung
+func _los_hand() -> void:
+	sp.selbst = hand() and einst.get("selbst", true); if not hand(): return
+	sp.klein = .8; sp.geraet.scale = Vector3.ONE * .8
+	fo.fein = einst.get("stellen", true)
+	if stand == "spiel" and not einst.get("lern", false) and (not "--test" in OS.get_cmdline_user_args() or "--lern" in OS.get_cmdline_user_args()): stand = "lern"
+func los() -> void: stand = "spiel"; sp.cam.make_current(); au.rita.redet = 3; Sfx.song("insel" if einst.musik else ""); Sfx.loop("meer", true, -24); hud.neu_t = 0; _los_hand(); if not hand(): Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 func neu() -> void:
 	for n in ["insel.dat", "insel.cfg", "insel2.dat", "insel2.cfg", "welt.dat"]: DirAccess.remove_absolute("user://" + n)
 	frisch = true; get_tree().reload_current_scene()
@@ -251,7 +259,7 @@ func menge_von(z: String) -> int: return lager.get(int(z.substr(1)), 0) / STOFF 
 func mische_auf() -> void:
 	if stand != "spiel": return
 	misch_ort = de.mischer.position + Vector3(0, 2.6, 0); if not sp.faehrt and sp.position.distance_to(de.mischer.position) > 4.6: for m: Dictionary in de.moebel: if m.art == "topf" and m.p.distance_to(sp.position) < 3.4: misch_ort = m.p + Vector3(0, 1.0, 0)
-	stand = "misch"; wahl.clear(); ergebnis = 0; spruehen = false; saugen = false; stick = Vector2.ZERO; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; Sfx.play("tuer")
+	stand = "misch"; wahl.clear(); ergebnis = 0; hd.los(); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; Sfx.play("tuer")
 func mische_zu() -> void: if misch_t < 0: stand = "spiel"; if not hand(): Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 func zutat(z: String) -> void:
 	if misch_t >= 0: return
@@ -302,7 +310,8 @@ func _unten(a: Vector3, r: Vector3) -> Variant:
 	for l: float in [7.0, 5.0, 3.5]: var b: Variant = w.strahl(a + r * l, Vector3.DOWN, 6.0); if b != null and b.y > Welt.WASSER - .6 and w.strahl(a, r, l) == null: return b
 	return null
 func _pistole(dt: float) -> void:
-	var a := sp.auge(); var r := sp.blick(); ziel = w.strahl(a, r, 14.0); if ziel != null and nacht_.davor(a, r, a.distance_to(ziel)): ziel = null
+	var a := sp.auge(); var r := hd.strahl(sp.blick()); ziel = w.strahl(a, r, 14.0 if hd.zeig == null else 18.0)
+	if ziel != null and nacht_.davor(a, r, a.distance_to(ziel)): ziel = nacht_.ort if hd.zeig != null and fo.form() in ["ring", "kuppel", "kuppel_tuer"] else null      # angetippt heißt gemeint
 	_biss -= dt; var mu := sp.muendung.global_position
 	sp.aufsatz(form if viele() else 0, spruehen, dt)
 	if saugen and (fo.fest or fo.last): saugen = false; fo.verwirf()
@@ -441,16 +450,16 @@ func _raeume(j: Dictionary) -> void:
 	licht_p = licht_p.filter(func(q: Vector3) -> bool: return Welt.form(j.f, (q - Vector3(0, .8, 0) - Welt.O) / Welt.V, j.a, j.b, j.r, j.h) > 0)
 ## Was liegt im Fadenkreuz? Pflanzen, Tiere, Möbel, Wagen
 func _greif(a: Vector3, r: Vector3) -> Dictionary:
-	var best := {}; var bd := 99.0
+	var best := {}; var bd := 99.0; var gf := 1.0 if not hand() else 1.35 if hd.zeig == null else 1.7      # mit dem Daumen trifft man ungenauer
 	for e: Dictionary in de.dinge:
 		if e.weg > 0 or absf(e.a.x - a.x) > 8 or absf(e.a.z - a.z) > 8: continue
 		var baum: bool = e.art == "baum"; var c: Vector3 = e.a + Vector3(0, .3 if not baum else 2.2 * e.s, 0); var l := (c - a).dot(r); if l < 0 or l > 6.5: continue
-		var q := (a + r * l).distance_to(c); if q < (.6 if not baum else 1.0) and l < bd and (ziel == null or a.distance_to(ziel) > l - 1.2): bd = l; best = e
+		var q := (a + r * l).distance_to(c); if q < (.6 if not baum else 1.0) * gf and l < bd and (ziel == null or a.distance_to(ziel) > l - 1.2): bd = l; best = e
 	for e: Dictionary in de.schafe:
 		if e.wolle < .9: continue
-		var c: Vector3 = e.n.position + Vector3(0, .6, 0); var l := (c - a).dot(r); if l > 0 and l < 6 and (a + r * l).distance_to(c) < .75 and l < bd + 2.0: bd = l; best = e      # Tiere vor Pflanzen
+		var c: Vector3 = e.n.position + Vector3(0, .6, 0); var l := (c - a).dot(r); if l > 0 and l < 6 and (a + r * l).distance_to(c) < .75 * gf and l < bd + 2.0: bd = l; best = e      # Tiere vor Pflanzen
 	for e: Dictionary in de.moebel:
-		var c: Vector3 = e.p + Vector3(0, .5, 0); var l := (c - a).dot(r); if l > 0 and l < 5.5 and (a + r * l).distance_to(c) < .5 and l < bd: bd = l; best = e
+		var c: Vector3 = e.p + Vector3(0, .5, 0); var l := (c - a).dot(r); if l > 0 and l < 5.5 and (a + r * l).distance_to(c) < .5 * gf and l < bd: bd = l; best = e
 	for f in eigene:
 		var c: Vector3 = f.position + Vector3(0, f.hoch * .45, 0); var l := (c - a).dot(r); if l > 0 and l < 7 and (a + r * l).distance_to(c) < maxf(f.lang, f.breit) * .8 and l < bd: bd = l; best = f.get_meta("e", {"wagen": f, "n": f}); f.set_meta("e", best)
 	return best
@@ -509,6 +518,7 @@ func _maul() -> float: return .95 + .12 * (nacht_.stufe - 1)
 # ---------- Ablauf ----------
 func _process(dt: float) -> void:
 	dt = minf(dt, .05); t += dt; _lupe = lerpf(_lupe, dt, .05)
+	if hand() and _tafel != (stand in ["titel", "misch", "buch"]): _fit()
 	if stand == "titel":
 		wild.schritt(dt, 3500)
 		var a := t * .07 + .5; tcam.position = Vector3(cos(a) * 38, 19 + sin(t * .2), sin(a) * 38); tcam.look_at(Vector3(0, 6.2, 0)); himmel.position = tcam.position
@@ -516,7 +526,8 @@ func _process(dt: float) -> void:
 		if stand == "spiel":
 			var k := Vector2(Input.get_axis("ui_left", "ui_right"), 0) * 0.0
 			if not hand(): k = Vector2(int(Input.is_physical_key_pressed(KEY_D)) - int(Input.is_physical_key_pressed(KEY_A)), int(Input.is_physical_key_pressed(KEY_W)) - int(Input.is_physical_key_pressed(KEY_S)))
-			if k == Vector2.ZERO: k = stick
+			if hand(): hd.schritt(dt)
+			if k == Vector2.ZERO: k = stick if hd.tritt == 0 else Vector2(stick.x, hd.tritt)
 			sp.will = k; _pistole(dt)
 		else: sp.will = Vector2.ZERO; Sfx.loop("saug", false); Sfx.loop("spruehen", false)
 		sp.links = -1.0 if einst.links else 1.0; sp.benutzt = spruehen or saugen; sp.schritt(dt); himmel.position = sp.position; _umfeld(dt); _platz(dt); _pr += dt
@@ -581,7 +592,7 @@ func steig() -> void:
 		var f := sp.faehrt; var q := Vector3(cos(f.gier), 0, -sin(f.gier)); sp.faehrt = null; var best := f.position + Vector3(0, 2.6, 0)
 		for d: Vector3 in [q * (f.breit + 1.3), -q * (f.breit + 1.3), f.vorn() * (f.lang + 1.3), -f.vorn() * (f.lang + 1.3)]: var b: Variant = w.strahl(f.position + d + Vector3(0, 2.2, 0), Vector3.DOWN, 5.0); if b != null and b.y > Welt.WASSER - .3 and w.abstand(b + Vector3(0, 1.0, 0)) > .3: best = b + Vector3(0, .1, 0); break
 		sp.position = best; sp.v = Vector3.ZERO; Sfx.play("tuer")
-	elif _nah_f: sp.faehrt = _nah_f; sp.dreh = wrapf(_nah_f.gier + PI, -PI, PI); sp.neig = -.12; Sfx.play("tuer"); Sfx.play("hupe", -6); hud.sage("Links lenken und Gas geben" if hand() else "WASD fahren, Leertaste %s, F aussteigen" % ("springen" if sp.faehrt.art == "flitzer" else "hupen"))
+	elif _nah_f: hd.los(); sp.faehrt = _nah_f; sp.dreh = wrapf(_nah_f.gier + PI, -PI, PI); sp.neig = -.12; Sfx.play("tuer"); Sfx.play("hupe", -6); hud.sage("Links lenken, rechts Gas und Bremse" if hand() else "WASD fahren, Leertaste %s, F aussteigen" % ("springen" if sp.faehrt.art == "flitzer" else "hupen"))
 func hopp() -> void:
 	if sp.faehrt and sp.faehrt.art == "flitzer":
 		if sp.faehrt.huepf(): Sfx.play("boing" if sp.faehrt.P.sprung > 8 else "hopp", -5)
@@ -595,9 +606,13 @@ func stelle_ein(n: String) -> void:
 		"grafik": einst.grafik = (einst.grafik + 1) % 3; stufe = [0, 0, 2][einst.grafik]; _fit()
 		"blick": einst.blick = (einst.blick + 1) % 3
 		"links", "gross", "vibra", "friedlich": einst[n] = not einst[n]; brumm(30)
+		"stellen", "selbst": einst[n] = not einst.get(n, true); _los_hand()
 		"musik": einst.musik = not einst.musik; Sfx.song("insel" if einst.musik else "")
 	sich = maxf(sich, 17)
-func werte() -> String: return JSON.stringify({"bild": _lupe * 1000, "netz": w.ms, "stufe": stufe, "auftrag": auftrag, "stand": stand, "hand": fo.form(), "masse": fo.mass, "fest": fo.fest.size(), "werk": werk, "gebaut": gebaut, "rufe": Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), "cpu": Performance.get_monitor(Performance.TIME_PROCESS) * 1000})
+func werte() -> String:
+	var kn := {}; for n: String in hud._kn: var q: Vector2 = (hud._kn[n] as Rect2).get_center() / hud.size; kn[n] = [q.x, q.y]
+	var gr := []; for e: Array in hd.griffe_da(): if e[0] == "m": gr = [e[1].x / hud.size.x, e[1].y / hud.size.y]
+	return JSON.stringify({"knoepfe": kn, "griff": gr, "pos": [sp.position.x, sp.position.z], "dreh": sp.dreh, "bild": _lupe * 1000, "netz": w.ms, "stufe": stufe, "auftrag": auftrag, "stand": stand, "hand": fo.form(), "masse": fo.mass, "fest": fo.fest.size(), "werk": werk, "gebaut": gebaut, "rufe": Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), "cpu": Performance.get_monitor(Performance.TIME_PROCESS) * 1000})
 func _licht(dt: float) -> void:
 	if morgen > 0:
 		morgen -= dt
@@ -623,7 +638,7 @@ func _lampen() -> void:
 	for i in 4: var o := lampen[i]; o.visible = i < L.size() and nacht > .05; if o.visible: o.position = L[i]; o.light_energy = nacht * 1.6
 
 # ---------- Eingabe ----------
-func _notification(n: int) -> void: if n == NOTIFICATION_APPLICATION_FOCUS_OUT: spruehen = false; saugen = false; _finger.clear(); stick = Vector2.ZERO
+func _notification(n: int) -> void: if n == NOTIFICATION_APPLICATION_FOCUS_OUT: hd.los()
 ## Aufsätze der Pistole. Noch mal dieselbe Taste nimmt die nächste Funktion
 func form_da(i: int) -> bool: return ALLES_FREI or werk or i < formen_frei
 func viele() -> bool: return form_da(1)
@@ -652,7 +667,7 @@ func kanten_rufen() -> void:
 	buch_zu(); Sfx.play("horn", -6)
 	for i in 3: var d := Former._vek(sp.dreh + PI + (i - 1) * .5) * 9; var p := sp.position + d; p.y = w.boden(p.x, p.z, sp.position.y + 8); nacht_.setze(i % 2, p + Vector3(0, 5, 0)).tut = Kante.FLIEGT
 func werkstatt(an: bool) -> void: werk = an; frisch = false; get_tree().reload_current_scene()
-func buch_auf() -> void: stand = "buch"; spruehen = false; saugen = false; stick = Vector2.ZERO; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; Sfx.play("tuer")
+func buch_auf() -> void: stand = "buch"; hd.los(); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; Sfx.play("tuer")
 func buch_zu() -> void:
 	stand = "spiel"; Sfx.play("klick")
 	if not hand(): Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -661,14 +676,10 @@ func mat_wahl(d: int) -> void:
 	mat = L[wrapi(L.find(mat) + d, 0, L.size())]; Sfx.play("klick", -6)
 func vorrat() -> Array: var L := lager.keys().filter(func(m: int) -> bool: return lager[m] > 0 or m == mat); L.sort(); return L
 func _unhandled_input(e: InputEvent) -> void:
-	if e is InputEventScreenTouch: _touch(e)
-	elif e is InputEventScreenDrag:
-		var r: String = _finger.get(e.index, "")
-		if r == "stick":
-			var d: Vector2 = (e.position - stick_o) / 52.0
-			stick = Vector2(d.x, -d.y).limit_length(1.0)
-			if d.length() > 1.5: stick_o = e.position - d.normalized() * 78
-		elif r != "" and stand == "spiel": sp.schaue(e.relative * [.7, 1.0, 1.4][einst.blick] * (.0058 if r == "blick" else .0044) * (430.0 / minf(hud.size.x, hud.size.y)))
+	if e is InputEventScreenTouch:
+		if e.pressed: hd.runter(e.index, e.position)
+		else: hd.hoch(e.index)
+	elif e is InputEventScreenDrag: hd.ziehe(e.index, e.position, e.relative)
 	elif hand(): return
 	elif e is InputEventMouseMotion:
 		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or "--test" in OS.get_cmdline_user_args(): if stand == "spiel": sp.schaue(e.screen_relative * .0024 * [.7, 1.0, 1.4][einst.blick])
@@ -718,20 +729,3 @@ func _feintaste(e: InputEventKey) -> bool:
 	if k[0] == "ja": spruehen = true
 	elif k[0] in L: fo.stell(k[0], k[1])
 	return true
-func _touch(e: InputEventScreenTouch) -> void:
-	if e.pressed:
-		if stand != "spiel": hud.tippe(e.position); return
-		var k: String = hud.knopf_bei(e.position)
-		match k:
-			"spr": spruehen = true; _finger[e.index] = "spr"
-			"sau": saugen = true; _finger[e.index] = "sau"
-			"hopp": hopp(); brumm(12); _finger[e.index] = "hopp"
-			"": if (e.position.x < hud.size.x * .42 if not einst.links else e.position.x > hud.size.x * .58) and not _finger.values().has("stick"): _finger[e.index] = "stick"; stick_o = e.position; stick = Vector2.ZERO
-			_: hud.tippe(e.position); return
-		if k == "" and not _finger.has(e.index): _finger[e.index] = "blick"
-	else:
-		match _finger.get(e.index, ""):
-			"spr": spruehen = false
-			"sau": saugen = false
-			"stick": stick = Vector2.ZERO
-		_finger.erase(e.index)

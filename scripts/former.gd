@@ -137,7 +137,12 @@ func arten() -> Array: return WAFFEN[g.form][2]
 func form() -> String: var L := arten(); return L[wahl.get(g.form, 0) % L.size()]
 func art() -> int: return FUNK[form()][2]
 func name_() -> String: return FUNK[form()][0]
-func info_() -> String: return FUNK[form()][1]
+func info_() -> String: return FUNK[form()][1] if not g.hand() else info_hand()
+## Dasselbe für die Finger
+const HANDINFO := {"strang": "Sprühen halten und umschauen", "loch": "Tipp an, was weg soll", "kappen": "Tipp an, ab wo es weg soll", "graben": "Tipp an, wo gegraben wird, dann zieh an den Enden", "versetzen": "Tipp dein Bauwerk an, dann den neuen Platz", "kopieren": "Tipp dein Bauwerk an", "stempel": "Tipp an, wo die Kopie stehen soll", "fahrzeug": "Tipp dein Bauwerk an, dann rollt es"}
+func info_hand(f := form()) -> String:
+	if HANDINFO.has(f): return HANDINFO[f]
+	return {MALEN: "Ziehen halten und umschauen", PUNKT: "Tipp an, wo es stehen soll", LINIE: "Tipp an, wo es stehen soll, dann zieh an den Enden", FUSS: "Tipp an, bis wohin es gehen soll", LOCH: "Tipp auf eine Wand", BOHR: "Tipp auf einen Berg", PINSEL: "Finger drauflegen und wischen", MOEBEL: "Tipp an, wo es stehen soll"}[FUNK[f][2]]
 ## Stellt den Aufsatz und die Funktion ein. Rückgabe: gibt es sie?
 func waehle(id: String) -> bool:
 	for i in WAFFEN.size():
@@ -242,6 +247,7 @@ func schritt(dt: float, a: Vector3, r: Vector3) -> void:
 		start = null; _zog = false; _key = ""; _ruhe = 1.6; _ruhe_r = r; return
 	if halt or _ruhe_r.dot(r) < .9965: _ruhe = 0.0      # frisch Gebautes erst einmal zeigen, die nächste Vorschau kommt mit der nächsten Bewegung
 	_ruhe -= dt; if _ruhe > 0: return
+	if g.hand() and fein and not halt and last.is_empty() and not ar in [MALEN, PINSEL] and (ar != DING or f == "stempel"): plan = {}; _halt_ = {}; return      # am Handy zeigt erst der Finger, wo es hinkommt
 	match ar:
 		MALEN:
 			if f == "strang": _strang(dt, a, r, halt)
@@ -254,7 +260,7 @@ func _setzen(f: String, ar: int, a: Vector3, r: Vector3, halt: bool) -> void:
 	if halt and sofort and not _los_: halt = false
 	if halt and start == null and not sofort:
 		if ar == FUSS: start = g._fuss(r)
-		elif z == null or ar in [LOCH, BOHR] and g.ziel == null: ok = false; text = "Ziel auf den Boden" if not ar in [LOCH, BOHR] else "Ziel auf eine Wand oder den Boden"; return
+		elif z == null or ar in [LOCH, BOHR] and g.ziel == null: ok = false; text = ("Ziel auf den Boden" if not ar in [LOCH, BOHR] else "Ziel auf eine Wand oder den Boden") if not g.hand() else "Zu weit weg oder Himmel: tipp auf den Boden"; return
 		else:
 			start = _fang(f, z); _gefangen = start != z; _versetzt = false
 			if ar == PUNKT and not _gefangen and _halt_.has("a") and plan.has("jobs") and _halt_.a.distance_to(z) > .3: start = _halt_.a; _versetzt = true      # genau dort, wo die Vorschau stand
@@ -262,7 +268,7 @@ func _setzen(f: String, ar: int, a: Vector3, r: Vector3, halt: bool) -> void:
 		_erst = _ebene(a, r, start.y); _erst_r = r; _neig = g.sp.neig; _zog = false; g.sp.ruck = .3; Sfx.play("plopp", -14, 1.6)
 	if halt: g.sp.ruck = maxf(g.sp.ruck, .1 + sin(g.t * 40) * .03)
 	var p := _ziele(f, ar, z, a, r)
-	if p.is_empty() or p.has("nein"): text = p.get("nein", "" if z != null or ar == MOEBEL else "Weiter unten zielen"); ok = z != null and not p.has("nein"); plan = {}; _halt_ = {}; return
+	if p.is_empty() or p.has("nein"): text = p.get("nein", "" if z != null or ar == MOEBEL else "Weiter unten zielen" if not g.hand() else ""); ok = z != null and not p.has("nein"); plan = {}; _halt_ = {}; return
 	var k := _planen(f, p); _halt_ = p; plan = k; ok = k.get("ok", true); text = k.get("t", ""); _zeige(k, halt)
 	if halt and sofort:
 		_los_ = false; g.sp.ruck = .3
@@ -312,7 +318,7 @@ func _los(f: String) -> void:
 			for e: Vector3 in plan.get("enden", []): if _magnet(e, .2) == null: enden.append(e)
 			while enden.size() > 80: enden.pop_front()
 			_gesetzt += 1
-			if _gesetzt == 3 and not fein and not g.einst.get("tipp_fein", false): g.einst.tipp_fein = true; g.hud.sage("Tipp: Mit dem Regler-Knopf stellst du es vor dem Bauen genau ein" if g.hand() else "Tipp: Mit C stellst du es vor dem Bauen genau ein")
+			if _gesetzt == 3 and not fein and not g.hand() and not g.einst.get("tipp_fein", false): g.einst.tipp_fein = true; g.hud.sage("Tipp: Mit C stellst du es vor dem Bauen genau ein")
 			if f == "turm": g._letzter_turm = {"m": plan.jobs_m, "t": plan.zur}
 	plan = {}
 ## Ein Klecks fliegt aus der Mündung zur Stelle, dort wächst die Form. Rückgabe: Flugzeit
@@ -366,7 +372,7 @@ func _ziele(f: String, ar: int, z: Variant, a: Vector3, r: Vector3) -> Dictionar
 			var p: Vector3 = start if start != null else g.ziel; var n := w.normale(p); var o := {"a": p, "r": _ziehr(f, a, r) if f in ["loch", "kappen"] else masz(f, "r"), "v": 0.0, "n": n}
 			if MASS[f].has("h"): o.h = masz(f, "h")
 			if f in ["tuer", "fenster"]:
-				if absf(n.y) > .85 or Vector2(n.x, n.z).length() < .25: return {"nein": "Ziel auf eine Wand"}
+				if absf(n.y) > .85 or Vector2(n.x, n.z).length() < .25: return {"nein": "Ziel auf eine Wand" if not g.hand() else "Tipp auf eine Wand"}
 				o.n = Vector3(n.x, 0, n.z).normalized()
 			return o
 		DING:

@@ -72,7 +72,7 @@ func _ready() -> void:
 	get_window().size = Vector2i(1280, 720)
 	for x in a: if x.split("x").size() == 2 and x.split("x")[0].is_valid_int(): get_window().size = Vector2i(int(x.split("x")[0]), int(x.split("x")[1]))
 	g = load("res://scenes/main.tscn").instantiate(); add_child(g); await get_tree().process_frame; await get_tree().process_frame; await get_tree().process_frame
-	await knopf("start"); soll("Spiel läuft", g.stand == "spiel"); await warte(.6); soll("Spieler steht am Boden", g.sp.steht)
+	g.einst.stellen = false; await knopf("start"); soll("Spiel läuft", g.stand == "spiel"); await warte(.6); soll("Spieler steht am Boden", g.sp.steht)
 	# Laufen
 	var p0 := g.sp.position; var st0 := 0.0
 	if g.hand(): finger(0, Vector2(90, g.hud.size.y - 100), true); var e := InputEventScreenDrag.new(); e.index = 0; e.position = Vector2(90, g.hud.size.y - 150); e.relative = Vector2(0, -50); get_viewport().push_input(e, true); await warte(.8); finger(0, Vector2(90, 0), false)

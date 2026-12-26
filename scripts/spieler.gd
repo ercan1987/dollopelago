@@ -11,6 +11,11 @@ var sprung := false
 var steht := false
 var schwimmt := false
 var stoff := 0
+var weg := false                  # Pistole weg, damit man das Stück beim Einstellen sieht
+var klein := 1.0                  # am Handy ist sie kleiner und gibt die Sicht frei
+var selbst := false               # hüpft von selbst über Stufen
+var _haengt := 0.0
+var _haelt := 0.0                  # gerade gegen etwas gedrückt
 var geraet := Node3D.new()        # Spritzpistole
 var kugel := MeshInstance3D.new()
 var muendung := Node3D.new()
@@ -68,11 +73,22 @@ static func _kopfnetz(i: int) -> ArrayMesh:
 		8: k.ball(Vector3(0, 0, -.01), Vector3(.08, .08, .05), t, 12); for j in 3: var a := TAU * j / 3 + PI / 2; var d := Vector3(cos(a), sin(a), 0); k.box(d * .1 + Vector3(0, 0, -.08), Vector3(.045, .045, .15), g, .02, 2, Basis(d.cross(Vector3.BACK).normalized(), .45)); k.box(d * .1 + Vector3(0, 0, -.2), Vector3(.04, .04, .13), c, .018, 2, Basis(d.cross(Vector3.BACK).normalized(), -.5))
 		9: k.box(Vector3(0, 0, -.07), Vector3(.17, .17, .15), b, .05, 3); k.box(Vector3(0, 0, -.07), Vector3(.185, .045, .16), h, .02, 2); k.box(Vector3(0, 0, -.07), Vector3(.045, .185, .16), h, .02, 2)      # Paket
 	return k.mesh()
+## Beim Einstellen am Handy steigt die Kamera hinter dem Kopf hoch: So sieht man das Stück und den Platz drumherum
+var _hoch := 0.0
+func _ueberblick(dt: float) -> void:
+	_hoch = lerpf(_hoch, 1.0 if weg else 0.0, 1 - exp(-dt * 6))
+	if _hoch < .004: return
+	var o := Vector3(0, 2.5, 2.1); var b := Basis(Vector3.UP, dreh); var a := position + Vector3(0, cam.position.y, 0); var k := 0.0      # nur so weit, wie Platz ist
+	for i in 6:
+		if w.abstand(a + b * o * (i + 1) / 6.0) < .4: break
+		k = (i + 1) / 6.0
+	_frei = lerpf(_frei, k, 1 - exp(-dt * 8)); cam.position += Basis.IDENTITY * o * _frei * _hoch; cam.rotation.x = maxf(-1.45, neig - .34 * _frei * _hoch)
+var _frei := 1.0
 func blick() -> Vector3: return -cam.global_basis.z
 func auge() -> Vector3: return cam.global_position
 func schaue(d: Vector2) -> void: dreh = wrapf(dreh - d.x, -PI, PI); neig = clampf(neig - d.y, -1.5, 1.45)
 func schritt(dt: float) -> void:
-	zeit += dt; zeigt = move_toward(zeigt, 0.0 if faehrt and not benutzt else 1.0, dt * 4); geraet.visible = zeigt > .02
+	zeit += dt; zeigt = move_toward(zeigt, 0.0 if (faehrt or weg) and not benutzt else 1.0, dt * 4); geraet.visible = zeigt > .02
 	if faehrt: _mitfahren(dt); return
 	schwebe = maxf(0, schwebe - dt)
 	schwimmt = position.y < Welt.WASSER - .75; var r := Basis(Vector3.UP, dreh); var wo := r * Vector3(will.x, 0, -will.y); if wo.length() > 1: wo = wo.normalized()
@@ -83,21 +99,27 @@ func schritt(dt: float) -> void:
 		if sprung: v.y = 5.5; sprung = false
 	else: v.y -= (17.0 if schwebe <= 0 else 4.5) * dt; _honig()
 	if steht: _luft = .12
-	_luft -= dt
+	_luft -= dt; _haelt -= dt
+	if sprung and _luft <= 0 and _haelt > 0 and v.y < 2.0 and w.strahl(position + Vector3(0, .3, 0), Vector3.DOWN, 1.0) != null: _luft = .1      # an eine Wand gedrückt steht man nicht ganz auf dem Boden, springen soll trotzdem gehen
 	if sprung and _luft > 0: v.y = 7.0; _luft = 0; steht = false; Sfx.play("hopp", -8)
 	sprung = false; v = v.limit_length(26); _fall = minf(_fall, v.y); var war := steht; steht = false
-	var n := maxi(1, ceili(v.length() * dt / .16))
+	var n := maxi(1, ceili(v.length() * dt / .16)); var vor := position
 	for i in n: position += v * dt / n; _loese()
 	position.x = clampf(position.x, Welt.O.x + .8, Welt.O.x + 101.4); position.z = clampf(position.z, Welt.O.z + .8, Welt.O.z + 101.4); hoehe = maxf(hoehe, position.y)
 	if glatt and steht: rutsch += Vector2(v.x, v.z).length() * dt
 	elif steht: rutsch = 0
 	if steht: sprung_ab = position.y; hoehe = position.y
+	if selbst and (war or steht or _haelt > 0) and wo.length() > .5 and not glatt and v.y < 2.0:      # am Handy: hängt man an einer Stufe, hüpft es von selbst
+		_haengt = _haengt + dt if (position - vor).dot(wo.normalized()) < tempo * wo.length() * dt * .4 else minf(_haengt, 0.0)
+		if _haengt > .14: _haengt = -.3; sprung = w.abstand(position + wo.normalized() * .8 + Vector3(0, 1.45, 0)) > .3
+	else: _haengt = move_toward(_haengt, 0, dt)
 	if steht and not war: if _fall < -5: ruck = maxf(ruck, .5); Sfx.play("landen", -8)
 	if steht: _fall = 0
 	# Schritte
 	var g := Vector2(v.x, v.z).length(); if steht and g > 1 and not glatt: _s += g * dt; if _s > 2.1: _s = 0; Sfx.play("schritt", -14, .8 if stoff == Welt.SAND else 1.1)
 	_wipp = lerpf(_wipp, g if steht else 0.0, minf(1, dt * 8)); var t := _s / 2.1 * TAU; ruck = maxf(0, ruck - dt * 3); _seh = lerpf(_seh, 1.5, minf(1, dt * 10))
-	cam.position.y = _seh + sin(t) * .035 * minf(1, _wipp / 5) - ruck * .16; cam.rotation = Vector3(neig, 0, -will.x * .012); rotation.y = dreh; geraet.position = Vector3(links * (.34 if cam.fov < 80 else .24) + cos(t * .5) * .012 * _wipp / 5, -.3 + sin(t) * .01 * _wipp / 5 - ruck * .03, -.6 + ruck * .05)
+	cam.position.y = _seh + sin(t) * .035 * minf(1, _wipp / 5) - ruck * .16; cam.rotation = Vector3(neig, 0, -will.x * .012); rotation.y = dreh; geraet.position = Vector3(links * ((.34 if cam.fov < 80 else .24) + (1 - klein) * .3) + cos(t * .5) * .012 * _wipp / 5, -.3 - (1 - klein) * .16 + sin(t) * .01 * _wipp / 5 - ruck * .03 - (1 - zeigt) * .5, -.6 + ruck * .05)
+	cam.position.z = 0.0; _ueberblick(dt)
 ## Drei Kugeln vom Fuß bis zum Kopf aus dem Material schieben
 func _loese() -> void:
 	for h: float in [R, .95, 1.45]:
@@ -111,7 +133,7 @@ func _loese() -> void:
 			if Welt.kann(stoff, Welt.WOLKE): spur["Wolke"] = zeit; schwebe = 3.2; if v.y < 1: v.y = 6.5; steht = false; Sfx.play("boing", -12, 1.7); return
 			if Welt.kann(stoff, Welt.SEIFE): v = v.slide(n) if v.dot(n) < 0 else v
 			else: v.y = maxf(v.y, -.5 if v.y > -1 else 0)
-		else: position += n * (R - d); wand = maxi(wand, 0) if h > 1.2 else w.stoff(p - n * (d + .15)); var k := v.dot(n); if k < 0: v -= n * k
+		else: _haelt = .15; position += n * (R - d); wand = maxi(wand, 0) if h > 1.2 else w.stoff(p - n * (d + .15)); var k := v.dot(n); if k < 0: v -= n * k
 
 func _honig() -> void:
 	if Welt.kann(wand, Welt.HONIG) and will.y > .2: v.y = maxf(v.y, 4.4); _luft = .12; spur["Honig"] = zeit

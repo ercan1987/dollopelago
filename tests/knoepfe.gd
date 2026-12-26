@@ -8,12 +8,13 @@ func _ready() -> void:
 	for x in a:
 		var t := x.split("x"); if t.size() != 2 or not t[0].is_valid_int(): continue
 		get_window().size = Vector2i(int(t[0]), int(t[1]))
-		for fall in ["spruehen", "wand", "nacht", "moebel", "mischer", "vorlage", "leiste", "fein", "fein2", "gross", "links", "buch", "karte", "optionen"]:
-			g.einst.gross = fall == "gross"; g.einst.links = fall == "links"; g.stand = "buch" if fall in ["buch", "karte", "optionen"] else "spiel"; g.hud.buch_tab = 1 if fall == "buch" else 2 if fall == "optionen" else 0
+		for fall in ["spruehen", "wand", "nacht", "moebel", "mischer", "vorlage", "leiste", "fein", "fein2", "gross", "links", "buch", "karte", "optionen", "kiste", "stoffe", "lern", "fahren"]:
+			if fall in ["kiste", "stoffe", "lern"] and not g.hand(): continue
+			g.einst.gross = fall == "gross"; g.einst.links = fall == "links"; g.stand = "buch" if fall in ["buch", "karte", "optionen"] else "kiste" if fall in ["kiste", "stoffe"] else "lern" if fall == "lern" else "spiel"; g.hud.pult.seite = 4 if fall == "stoffe" else 1; g.hud.pult.auf_t = 0.0 if fall in ["wand", "nacht", "mischer"] else 99.0; g.sp.faehrt = g.de.mischer if fall == "fahren" else null; g.hud.buch_tab = 1 if fall == "buch" else 2 if fall == "optionen" else 0
 			g.nacht_.laeuft = fall == "nacht"; g.nacht_.murmeln = 128; g.fo.aus(); g.werkzeug({"wand": "wand", "moebel": "moebel", "vorlage": "stempel", "leiste": "kuppel_tuer", "fein": "bogenwand", "fein2": "haus"}.get(fall, "strang")); g.hud.funk_t = 0.0 if fall in ["leiste", "vorlage"] else 99.0; if fall.begins_with("fein"): g.fo.fest = {"a": g.sp.position + Vector3(-5, 0, 0), "b": g.sp.position + Vector3(-5, 0, 4), "v": 0.0, "w": .6, "h": 2.2, "r": 2.8, "d": 0.0, "y": g.sp.position.y, "rast": false}
 			g.sp.position = g.de.mischer.position + (Vector3(2.8, 0, 2.2) if fall == "mischer" else Vector3(9, 1, 4)); await warte(40)
 			g.au.rita.position = g.sp.position + Basis(Vector3.UP, g.sp.dreh) * Vector3(-1.2, 0, -4); g.au.rita.sag("Früher war hier alles Beton und Papierkram.")
-			g.hud.sage("Was für eine Aussicht! Da oben winkt ja jemand!"); await warte(12); var k: Dictionary = g.hud._kn; var l := k.keys(); var schlecht := []
+			g.hud.sage("Was für eine Aussicht! Da oben winkt ja jemand!"); await warte(12); var k: Dictionary = g.hud._kn; var l := k.keys().filter(func(n: String) -> bool: return not n in ["zu", "kasten"] or fall in ["buch", "karte", "optionen"]); var schlecht := []
 			for i in l.size():
 				for j in range(i + 1, l.size()):
 					var p: Rect2 = k[l[i]]; var q: Rect2 = k[l[j]]; var s := p.intersection(q).get_area() / minf(p.get_area(), q.get_area())
