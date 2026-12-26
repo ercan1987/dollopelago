@@ -5,6 +5,8 @@ uniform float nacht = 0.0;
 uniform float sonne = 0.3;
 uniform vec3 dunst : source_color = vec3(0.98, 0.80, 0.72);
 uniform sampler2D rau : repeat_enable, filter_linear_mipmap;
+uniform vec4 ziel = vec4(0.0);       // Ort und Radius des Zielrings, Radius kleiner 0: senkrecht durchgezogen
+uniform vec4 zielf = vec4(0.0);      // Farbe, a: Stärke
 uniform bool lose = false;      // Fahrzeug: Muster hängt am Netz, Licht und Dunst an der Welt
 varying vec3 wp;
 varying vec3 wn;
@@ -18,7 +20,7 @@ void fragment() {
 	float glatt = clamp(1.0 - abs(art - 2.0) * 1.5, 0.0, 1.0); float gebaut = clamp(1.0 - abs(art - 3.0) * 1.5, 0.0, 1.0);
 	// Fingerspuren in der Knete: kleine Dellen, nur in der Nähe
 	vec2 q = n.y > 0.62 ? wp.xz : vec2(wp.x + wp.z, wp.y * 1.3); float nah = smoothstep(26.0, 5.0, weit);
-	float b0 = texture(rau, q * 0.085).r; float bk = (0.55 + gebaut * 0.8 - glatt * 0.45) * nah;
+	float b0 = texture(rau, q * 0.085).r; float bk = (0.55 - gebaut * 0.18 - glatt * 0.45) * nah;
 	vec2 bd = vec2(b0 - texture(rau, q * 0.085 + vec2(0.006, 0.0)).r, b0 - texture(rau, q * 0.085 + vec2(0.0, 0.006)).r) * 5.0 * bk;
 	vec3 m = normalize(n.y > 0.62 ? n + vec3(bd.x, 0.0, bd.y) : n + vec3(bd.x * 0.7, bd.y, bd.x * 0.7));
 	float w = texture(rau, wp.xz * 0.036).r * 1.2;
@@ -48,6 +50,10 @@ void fragment() {
 	vec3 sp = reflect(-VIEW, NORMAL);
 	e += glatt * (pow(clamp(sp.y * 0.6 + sp.x * 0.4 + 0.1, 0.0, 1.0), 14.0) * 0.55 + rand * 0.10);
 	e = mix(e, c * mix(1.05, 1.25, nacht) + 0.06, UV.x);
+	if (zielf.a > 0.0) {      // Zielring: Fläche zart, Rand kräftig mit heller Außenlinie
+		vec3 zd = wo - ziel.xyz; float l = (ziel.w < 0.0 ? length(zd.xz) + step(7.0, abs(zd.y)) * 99.0 : length(zd)) - abs(ziel.w); float br = max(0.045, fwidth(l) * 1.6);
+		e = mix(e, zielf.rgb, zielf.a * (smoothstep(0.0, -br, l) * 0.30 + smoothstep(br * 1.6, br * 0.6, abs(l)) * 0.65)); e = mix(e, vec3(1.0, 0.98, 0.94), zielf.a * smoothstep(br, br * 0.3, abs(l - br * 1.8)) * 0.9);
+	}
 	float d = smoothstep(34.0, 125.0, weit) * 0.75 + smoothstep(180.0, 330.0, weit) * 0.25;
 	ALBEDO = c * ao * (1.0 - UV.x * 0.7) * (1.0 - min(1.0, d * 1.33));
 	EMISSION = mix(e, dunst, d);

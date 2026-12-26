@@ -77,3 +77,20 @@ for k in range(8):
     for i, n in enumerate(ME[k % 4]): put(a, kal(m(g + 12 + n)) * .3, z + i * .5 * b)
     for s, n in [[(0, 79), (.75, 79), (1.5, 81), (2, 84), (3, 81)], [(0, 76), (.75, 76), (1.5, 79), (2, 81), (3, 79)], [(0, 77), (.75, 77), (1.5, 81), (2, 84), (3, 86)], [(0, 83), (1, 79), (2, 86), (3, 83)]][k % 4]: put(a, bla(m(n), b * .6) * .8, z + s * b)
 a[:len(a) - L] += a[L:]; save("fest", a[:L], True, .6)
+
+# Rund gegen Eckig: Murmel, Biss, Horn, Wachsen und Nachtmusik (geduckt, eckiger Bass, Kalimba in Moll). Einzeln: python3 tools/klang.py nacht
+t = T(.5); save("murmel", (sine(1318, t) + .5 * sine(1318 * 2.32, t) * np.exp(-t * 20) + .25 * sine(1318 * 4.1, t) * np.exp(-t * 45)) * env(t, .001, .09), gain=.5)
+t = T(.4); save("biss", lp(np.sign(sine(130 * np.exp(-t * 5) + 45, t)), 900) * env(t, .002, .09) + bp(N(t), 500, 3200) * env(t, .001, .035) * 1.6, gain=.7)
+t = T(1.5); save("horn", lp(np.sign(sine(110 + 3 * np.sin(t * 30), t)) + .7 * np.sign(sine(130.8, t)) + .4 * np.sign(sine(55, t)), 620) * np.minimum(1, t / .12) * np.minimum(1, np.maximum(0, 1.5 - t) / .6), gain=.55)
+a = np.zeros(int(R * 2.2)); [put(a, kal(m(n), 1.2) + .4 * sine(m(n - 12), T(1.2)) * env(T(1.2), .01, .3), i * .1) for i, n in enumerate((55, 60, 64, 67, 72, 76, 79, 84))]; save("wachs", a, gain=.7)
+b = 60 / 104; L = int(R * b * 4 * 8); a = np.zeros(L + R * 3); NK = [(45, (57, 60, 64)), (45, (57, 60, 65)), (41, (56, 60, 65)), (40, (56, 59, 64))]
+def eck(f, d): t = T(d); return lp(np.sign(sine(f, t)), 420) * np.minimum(1, t / .01) * np.exp(-t / .16)
+for k in range(8):
+    g, c = NK[k % 4]; z = k * 4 * b
+    for n in c: put(a, pad(m(n), 4.3 * b) * .06, z)
+    for i, q in enumerate((0, 0, 12, 0, 0, 7, 12, 10)): put(a, eck(m(g - 12 + q), .4) * (.34 if i % 2 == 0 else .22), z + i * .5 * b)
+    for i in range(4): put(a, tr(95) * (.55 if i % 2 == 0 else .2), z + i * b); put(a, sh() * .12, z + (i + .5) * b); put(a, sh() * .05, z + (i + .75) * b)
+    for s, n in [[(0, 76), (1.5, 75), (2, 76), (3, 72)], [(0, 77), (1.5, 76), (2.5, 72)], [(0, 80), (1, 77), (2, 72), (3, 77)], [(0, 76), (.5, 75), (1, 76), (2, 71), (3, 68)]][k % 4]:
+        if k > 0: put(a, kal(m(n)) * .3, z + s * b)
+    if k >= 4: [put(a, kal(m(g + 24 + q)) * .13, z + (i + .5) * .5 * b) for i, q in enumerate((0, 3, 7, 3, 0, 3, 8, 7))]
+a[:len(a) - L] += a[L:]; save("nacht", a[:L], True, .6)

@@ -27,7 +27,8 @@ func _ready() -> void: set_anchors_and_offsets_preset(PRESET_FULL_RECT); mouse_f
 func sage(s: String) -> void: _sag = s; _sag_t = 3.4
 func plus(a: String) -> void: _plus.append([a, 0.0]); sage({"pilz": "Leuchtpilz!", "saft": "Blubberbeere!", "glut": "Glutstein! Heiß!", "honig": "Honig!", "watte": "Wolkenwatte! Määh!"}[a] + " Ab damit in den Mischer")
 func _process(dt: float) -> void:
-	_sag_t -= dt; neu_t += dt; blitz = maxf(0, blitz - dt * 1.4); neu_form -= dt; _pok_t -= dt; _fu_t -= dt; vorhang = maxf(0, vorhang - dt * 1.6); _bild += 1
+	_sag_t -= dt; neu_t += dt; blitz = maxf(0, blitz - dt * 1.4); neu_form -= dt; _pok_t -= dt; _fu_t -= dt; vorhang = maxf(0, vorhang - dt * 1.6); treffer = maxf(0, treffer - dt * 1.8); if vorhang <= 0: vorhang_t = "Gute Reise!"
+	_bild += 1
 	if _bild % 2 == 0 or g._lupe > .024: queue_redraw()      # 30 Bilder je Sekunde reichen der Anzeige
 func gr() -> float: return 1.22 if g.einst.gross else 1.0
 func mehr() -> float: return (gr() - 1.0) * 190.0
@@ -74,7 +75,7 @@ func _draw() -> void:
 			"misch": _mischer(a, hoch)
 			"buch": _buch(a, hoch)
 		_texte_raus(); return
-	var x := g.texte(); _blasen(); _wegweiser(a, x); _auftrag(a, x, hoch); _kreuz(); _formen(a, hoch); if not g.sp.faehrt or not hoch: _vorrat(a, hoch)
+	var x := g.texte(); _blasen(); _wegweiser(a, x); _rotpfeil(a); _auftrag(a, x, hoch); _klecks(a, hoch); _kreuz(); _formen(a, hoch); if not g.sp.faehrt or not hoch: _vorrat(a, hoch)
 	if g.hand(): _finger(a, hoch)
 	var m := Vector2(a.end.x - 28, a.position.y + 28); _kn["ton"] = Rect2(m - Vector2.ONE * 24, Vector2.ONE * 48); kreis(m, 19, Color(TIN, .75)); _ton(m); var bu := m + Vector2(0, 48); _kn["buch"] = Rect2(bu - Vector2.ONE * 24, Vector2.ONE * 48); kreis(bu, 19, Color(TIN, .75)); _stern(bu, 11, GELB)
 	var L := []; if g._nah: L.append(["misch", "Mischen" if g.hand() else "E: Mischen", GELB])
@@ -96,7 +97,8 @@ func _draw() -> void:
 	if _pok_t > 0 and (g.wild.titel_t > 0 or _fu_t > 0): _pok_t = 4.0      # erst der Inselname, dann der Erfolg
 	elif _pok_t > 0: var k := minf(1, (4 - _pok_t) * 4) * minf(1, _pok_t * 3); var b := breit(fett, _pok, 22) + 90; var p := Vector2(size.x / 2 - b / 2, size.y * .22 - (1 - k) * 60); kasten(Rect2(p + Vector2(0, 4), Vector2(b, 56)), Color(TIN, k), 28); kasten(Rect2(p, Vector2(b, 56)), Color(GELB, k), 28); _stern(p + Vector2(32, 28), 15, Color(HELL, k)); tx(text, p + Vector2(58, 21), "Erfolg", 13, Color(TIN, k * .7)); tx(fett, p + Vector2(58, 43), _pok, 22, Color(TIN, k))
 	_texte_raus(); _fund(a); _inselname(a, hoch); _texte_raus(); _meldung(a, hoch); _texte_raus()
-	if vorhang > 0: draw_rect(Rect2(Vector2.ZERO, size), Color(HELL, minf(1, vorhang))); tx(fett, Vector2(0, size.y / 2), "Gute Reise!", 34, Color(KOR, minf(1, vorhang)), HORIZONTAL_ALIGNMENT_CENTER, size.x); _texte_raus()
+	if vorhang > 0: draw_rect(Rect2(Vector2.ZERO, size), Color(HELL, minf(1, vorhang))); tx(fett, Vector2(0, size.y / 2), vorhang_t, 34, Color(KOR, minf(1, vorhang)), HORIZONTAL_ALIGNMENT_CENTER, size.x); _texte_raus()
+	if treffer > 0: for i in 5: draw_rect(Rect2(Vector2.ONE * (i * 9 + 4), size - Vector2.ONE * (i * 18 + 8)), Color(KOR, treffer * (.75 - i * .14)), false, 9)      # eckiger Rahmen
 	if blitz > 0: draw_rect(Rect2(Vector2.ZERO, size), Color(1, .95, .85, blitz))
 func _meldung(a: Rect2, hoch: bool) -> void:
 	if _sag_t <= 0: return
@@ -113,7 +115,7 @@ func _stern(p: Vector2, r: float, c: Color) -> void:
 	draw_colored_polygon(o, c); o.append(o[0]); draw_polyline(o, c, 2.5, true)
 ## Sprechblasen über den Bewohnern
 func _blasen() -> void:
-	var a := flaeche(); var hoch := size.x < size.y; var spalte := g.formen_frei > 1 and size.y > 480 and not (g.sp.faehrt and hoch); var R := Rect2(a.position + Vector2(66 if spalte else 8, _kart + (14 if size.y > 480 else 62) + (62 if g.rennen.an and hoch else 0)), Vector2.ZERO); R.end = Vector2(a.end.x - (8 if hoch else 60), a.end.y - ((306 + mehr() if hoch else 120.0) if g.hand() else 120.0))
+	var a := flaeche(); var hoch := size.x < size.y; var spalte := g.formen_frei > 1 and size.y > 480 and not (g.sp.faehrt and hoch); var R := Rect2(a.position + Vector2(66 if spalte else 8, _kart + (14 if size.y > 480 else 62) + (62 if g.rennen.an and hoch else 44 if hoch else 0)), Vector2.ZERO); R.end = Vector2(a.end.x - (8 if hoch else 60), a.end.y - ((306 + mehr() if hoch else 120.0) if g.hand() else 120.0))
 	var alt: Array[Rect2] = []; var my := size.y * (.36 if hoch else .34)      # die Meldung in der Mitte bleibt lesbar
 	for x in g.leute:
 		if x.satz_t <= 0 or x.position.distance_to(g.sp.position) > 14: continue
@@ -127,7 +129,39 @@ func _blasen() -> void:
 		if absf(p.x - q.get_center().x) < b / 2 - 14 and absf(p.y - 46 - q.position.y) < 4: draw_colored_polygon(PackedVector2Array([Vector2(p.x - 7, q.end.y - 2), Vector2(p.x + 7, q.end.y - 2), Vector2(p.x, q.end.y + 9)]), Color(HELL, k))
 		kasten(q, Color(HELL, k), 16); tx(text, q.position + Vector2(12, 21), x.satz, z, Color(TIN, k))
 func _kreuz() -> void:
-	var c := size / 2; var f := KOR if g.saugen else Color(Welt.FARBE[g.mat]); var r := 11.0 + (sin(g.t * 30) * 2 if g.saugen or g.spruehen else 0.0); draw_arc(c, r, 0, TAU, 32, Color(TIN, .5), 5, true); draw_arc(c, r, 0, TAU, 32, HELL, 2.5, true); kreis(c, 3.4, TIN); kreis(c, 2.4, f)
+	var c := size / 2; var fo := g.fo; var k := g.nacht_.visier; var f := KOR if g.saugen or k or not fo.ok else Color(Welt.FARBE[g.mat]); var r := 11.0 + (sin(g.t * 30) * 2 if g.saugen or g.spruehen else 0.0) + (4.0 if k else 0.0)
+	draw_arc(c, r, 0, TAU, 32, Color(TIN, .5), 5, true); draw_arc(c, r, 0, TAU, 32, KOR if k or not fo.ok else HELL, 2.5, true); kreis(c, 3.4, TIN); kreis(c, 2.4, f)
+	if k:      # Kante im Visier: wie rund ist sie schon?
+		var b := 74.0; var p := c + Vector2(-b / 2, 26); kasten(Rect2(p - Vector2(3, 3), Vector2(b + 6, 14)), Color(TIN, .85), 7); kasten(Rect2(p, Vector2(b, 8)), Color(HELL, .25), 4); kasten(Rect2(p, Vector2(maxf(8, b * k.leben / k.voll), 8)), KOR, 4); return
+	# Was entsteht hier gerade, oder was könnte man einsaugen?
+	var s := fo.text; var gut := fo.ok; if s == "" and not g.spruehen and not (g.sp.faehrt and not g.saugen): s = g.gegenname(); gut = true
+	if s == "": return
+	var ko: int = fo.plan.get("k", 0) if fo.text != "" and gut else 0; var z := 15; var b := breit(text, s, z) + 26 + (breit(text, str(ko), z) + 26 if ko else 0.0); var p := Vector2(c.x - b / 2, c.y + 26); kasten(Rect2(p, Vector2(b, 28)), Color(TIN if gut else Color("8f2a24"), .82), 14); tx(text, p + Vector2(13, 19), s, z, HELL)
+	if ko: var q := p + Vector2(b - 19 - breit(text, str(ko), z), 14); kreis(q, 6, Color(Welt.FARBE[g.mat])); tx(text, q + Vector2(10, 5), str(ko), z, GELB)
+## Woher die Kanten kommen
+func _rotpfeil(a: Rect2) -> void:
+	var n := g.nacht_; if not n.warnt() and not (n.laeuft and n.kanten.is_empty()): return
+	var o := n.tor() + Vector3(0, 2.5, 0); var c := g.sp.cam; var hinten := c.is_position_behind(o); var p := c.unproject_position(o); var r := a.grow(-54); r.position.y += 90; r.size.y -= 200
+	if hinten or not r.has_point(p): var q := (p - size / 2) * (-1.0 if hinten else 1.0); q = q.normalized() * size.length(); p = (size / 2 + q).clamp(r.position, r.end)
+	var w := 15 + sin(g.t * 6) * 2.5; draw_rect(Rect2(p - Vector2.ONE * (w + 3), Vector2.ONE * (w + 3) * 2), HELL); draw_rect(Rect2(p - Vector2.ONE * w, Vector2.ONE * w * 2), Color("e23b2e")); draw_colored_polygon(PackedVector2Array([p + Vector2(-8, -5), p + Vector2(8, -5), p + Vector2(0, 9)]), HELL)
+## Urklecks, Murmeln, Tageszeit und eigene Ecken auf einen Blick
+var _kl := Rect2()
+func _klecks(a: Rect2, hoch: bool) -> void:
+	var n := g.nacht_; _kl = Rect2(); if not n.visible or not g.au.vorbei(1) or g.rennen.an: return
+	var b := 236.0; var h := 38.0; var p := a.position + Vector2(66, _kart + 12); if not hoch: p = Vector2(maxf(a.position.x + 10 + minf(a.size.x - 76, 470) + 10, a.end.x - 60 - b), a.position.y + 10); if p.x + b > a.end.x - 56: p = a.position + Vector2(66 if size.y > 480 else 10, _kart + (12 if size.y > 480 else 58))
+	_kl = Rect2(p, Vector2(b, h)); kasten(Rect2(p + Vector2(0, 3), _kl.size), Color(TIN, .5), 19); kasten(_kl, HELL, 19)
+	# Uhr: gelber Bogen für den Tag, dunkler für die Nacht
+	var m := p + Vector2(20, 19); var ge := Nacht.TAG + Nacht.NACHT; var u := g.tageszeit / ge; draw_arc(m, 11, -PI / 2, -PI / 2 + TAU * Nacht.TAG / ge, 24, GELB, 4, true); draw_arc(m, 11, -PI / 2 + TAU * Nacht.TAG / ge, PI * 1.5, 14, Color("4a4f8a"), 4, true); var w := -PI / 2 + TAU * u; kreis(m + Vector2(cos(w), sin(w)) * 11, 4.2, KOR if n.warnt() or n.laeuft else TIN)
+	if n.warnt(): tx(text, m + Vector2(-10, 5), str(int(n.bis())), 12, KOR, HORIZONTAL_ALIGNMENT_CENTER, 20)
+	# Urklecks: Stufe und wie satt er ist, in der Nacht wie viel Leben er noch hat
+	var q := p + Vector2(54, 19); if n.eckig: draw_rect(Rect2(q - Vector2(12, 12), Vector2(24, 24)), Color("8d92ac"))
+	else: kreis(q, 14, Color("ffb02e")); kreis(q + Vector2(-4, -11), 6, Color("ffc45e"))
+	for s: float in [-4.5, 4.5]: kreis(q + Vector2(s, -1), 2, TIN)
+	draw_arc(q + Vector2(0, 3), 4, .4, PI - .4, 7, TIN, 1.6, true); var k: float = n.leben / Nacht.LEBEN[n.stufe] if n.laeuft else 1.0 if n.stufe >= 4 else float(n.satt) / n.braucht(); var rr := Rect2(q + Vector2(20, 3), Vector2(62, 8)); tx(text, q + Vector2(20, -2), "Stufe %d" % n.stufe if not n.laeuft else "Leben", 12, TIN); kasten(rr, Color(TIN, .16), 4); if k > .02: kasten(Rect2(rr.position, Vector2(maxf(8, rr.size.x * k), 8)), KOR if n.laeuft else TUE, 4)
+	# Murmeln im Beutel
+	var mm := p + Vector2(156, 19); kreis(mm, 9, Color("8f7fe0")); kreis(mm + Vector2(2, 2), 4, Color("7ef0c8")); kreis(mm + Vector2(-3, -4), 2.4, Color.WHITE); tx(fett, mm + Vector2(13, 6), str(n.murmeln), 16, TIN)
+	for i in 3: var e := p + Vector2(202 + i * 13 - 6, 19); if i < n.ecken: draw_rect(Rect2(e - Vector2(5, 5), Vector2(10, 10)), Color("e23b2e"))
+	else: kreis(e, 5, TUE)
 func _auftrag(a: Rect2, x: Dictionary, hoch: bool) -> void:
 	var b := minf(a.size.x - 76, 470); var z := 18 if b > 380 else 16; var zt := 14; var h1 := text.get_multiline_string_size(x.t, HORIZONTAL_ALIGNMENT_LEFT, b - 78, z).y; var h2 := text.get_multiline_string_size(x.tipp, HORIZONTAL_ALIGNMENT_LEFT, b - 78, zt).y; var h := h1 + h2 + 20 + (12 if x.k >= 0 else 0); var k := 1 - pow(1 - minf(1, neu_t * 2), 3); var p := a.position + Vector2(10, 10 - (1 - k) * (h + 30))
 	_kart = h + 10
@@ -135,7 +169,7 @@ func _auftrag(a: Rect2, x: Dictionary, hoch: bool) -> void:
 	draw_multiline_string(text, p + Vector2(66, 10 + z), x.t, HORIZONTAL_ALIGNMENT_LEFT, b - 78, z, -1, TIN); draw_multiline_string(text, p + Vector2(66, 12 + h1 + zt), x.tipp, HORIZONTAL_ALIGNMENT_LEFT, b - 78, zt, -1, Color("8a5f6e"))
 	if x.k >= 0: var r := Rect2(p + Vector2(66, h - 15), Vector2(b - 90, 7)); kasten(r, Color(TIN, .14), 4); if x.k > .02: kasten(Rect2(r.position, Vector2(maxf(7, r.size.x * x.k), 7)), TUE, 4)
 func _kopf(m: Vector2, wer: String) -> void:
-	var f: Color = {"Rita": Color("ff8a5c"), "Ole": Color("5f8fd0"), "Kiri": Color("7fc7e8"), "Bo": Color("8fcf7a"), "Mina": Color("e8a0d0"), "Frau Asch": Color("d85a6a"), "Bruno": Color("ffc53d"), "Nuri": Color("c9b8f5")}.get(wer, KOR); kreis(m, 24, f); kreis(m + Vector2(0, 3), 15, Color("ffd9b8")); for s in [-6, 6]: kreis(m + Vector2(s, 1), 2.4, TIN)
+	var f: Color = {"Rita": Color("ff8a5c"), "Ole": Color("5f8fd0"), "Kiri": Color("7fc7e8"), "Bo": Color("8fcf7a"), "Mina": Color("e8a0d0"), "Frau Asch": Color("d85a6a"), "Bruno": Color("ffc53d"), "Nuri": Color("c9b8f5"), "Urklecks": Color("ffb02e")}.get(wer, KOR); kreis(m, 24, f); kreis(m + Vector2(0, 3), 15, Color("ffd9b8")); for s in [-6, 6]: kreis(m + Vector2(s, 1), 2.4, TIN)
 	draw_arc(m + Vector2(0, 5), 5, .3, PI - .3, 8, TIN, 1.8, true); if wer in ["Rita", "Ole"]: draw_colored_polygon(_bogen(m + Vector2(0, -6), 17, PI, TAU), GELB); draw_line(m + Vector2(-20, -6), m + Vector2(20, -6), GELB, 4, true)
 func _bogen(m: Vector2, r: float, a: float, b: float) -> PackedVector2Array:
 	var o := PackedVector2Array()
@@ -159,25 +193,27 @@ func _vorrat(a: Rect2, hoch: bool) -> void:
 	var n := L.size(); var s := minf(50.0 if not hand else 46.0, (a.size.x - 30 if hoch or not hand else a.size.x - 420 - (gr() - 1) * 520) / n); var rr := minf(17.0, s * .42); var x0 := size.x / 2 - (n - 1) * s / 2; var y := a.end.y - 40
 	if hoch and hand: y = a.end.y - 236 - mehr()
 	for i in n:
-		var m: int = L[i]; var p := Vector2(x0 + i * s, y - (6 if m == g.mat else 0)); _stoff(p, rr, m, m == g.mat); _kn["m%d" % m] = Rect2(p - Vector2(s / 2, 25), Vector2(s, 56)); var q := str(g.lager.get(m, 0)); rand(text, p + Vector2(-23, 33), q, HORIZONTAL_ALIGNMENT_CENTER, 46, 12, 5, TIN); tx(text, p + Vector2(-23, 33), q, 12, HELL, HORIZONTAL_ALIGNMENT_CENTER, 46)
+		var m: int = L[i]; var p := Vector2(x0 + i * s, y - (6 if m == g.mat else 0)); _stoff(p, rr, m, m == g.mat); var fu := minf(1, g.lager.get(m, 0) / float(g.tank())); if g.besuch == "": draw_arc(p, rr + 2, -PI / 2, -PI / 2 + TAU * fu, 20, GELB if fu >= 1 else TUE, 2.6, true)
+		_kn["m%d" % m] = Rect2(p - Vector2(s / 2, 25), Vector2(s, 56)); var q := str(g.lager.get(m, 0)); rand(text, p + Vector2(-23, 33), q, HORIZONTAL_ALIGNMENT_CENTER, 46, 12, 5, TIN); tx(text, p + Vector2(-23, 33), q, 12, HELL, HORIZONTAL_ALIGNMENT_CENTER, 46)
 	if _wahl(): return
 	var na: String = Welt.NAME[g.mat]; rand(text, Vector2(size.x / 2 - 100, y - 32), na, HORIZONTAL_ALIGNMENT_CENTER, 200, 15, 6, TIN); tx(text, Vector2(size.x / 2 - 100, y - 32), na, 15, HELL, HORIZONTAL_ALIGNMENT_CENTER, 200)
 ## Möbel und Vorlagen haben eine eigene Auswahlzeile
-func _wahl() -> bool: return Spiel.FORMEN[g.form][0] in ["moebel", "stempel"] and not g.sp.faehrt
+func _wahl() -> bool: return (Spiel.FORMEN[g.form][0] in ["moebel", "stempel"] or g.fo.arten(g.fo.form()).size() > 1 and g.formen_frei > 1) and not g.sp.faehrt
 func _formen(a: Rect2, hoch: bool) -> void:
 	if g.sp.faehrt and hoch: return
-	var gross := size.y > 480; var n := g.formen_frei; var x := a.position.x + (32.0 if gross else 34.0); var y := a.position.y + _kart + (36.0 if gross else 28.0); var platz := (a.end.y - y - (200 + mehr() if g.hand() else 90.0)) if gross else 320.0; var schmal := hoch and g.hand(); if schmal: platz = a.end.y - y - 290 - mehr()
+	var gross := size.y > 480; var F := range(Spiel.FORMEN.size()).filter(g.form_da); var n := F.size(); var x := a.position.x + (32.0 if gross else 34.0); var y := a.position.y + _kart + (36.0 if gross else 28.0); var platz := (a.end.y - y - (200 + mehr() if g.hand() else 90.0)) if gross else 320.0; var schmal := hoch and g.hand(); if schmal: platz = a.end.y - y - 290 - mehr()
 	var s := minf(54.0 if gross else 46.0, platz / (maxi(n - 1, 1) if schmal else n + 1)); var r := s * .40
 	if n > 1:
-		for i in n:
-			var p := Vector2(x + (0.0 if gross else i * s), y + (i * s if gross else 0.0)); _kn["f%d" % i] = Rect2(p - Vector2.ONE * s / 2, Vector2.ONE * s); var an := i == g.form; if i == n - 1 and neu_form > 0: kreis(p, r + 6 + sin(g.t * 9) * 3, KOR)
+		for j in n:
+			var i: int = F[j]; var p := Vector2(x + (0.0 if gross else j * s), y + (j * s if gross else 0.0)); _kn["f%d" % i] = Rect2(p - Vector2.ONE * s / 2, Vector2.ONE * s); var an := i == g.form; if (i == g.formen_frei - 1 or i == 9 and g.auftrag == 4) and neu_form > 0: kreis(p, r + 6 + sin(g.t * 9) * 3, KOR)
 			kreis(p, r + 2, TIN); kreis(p, r, GELB if an else HELL); _formbild(i, p, r)
-			if not g.hand(): kreis(p + Vector2(r * .8, -r * .8), 8, TIN); tx(text, p + Vector2(r * .8 - 8, -r * .8 + 4), str(i + 1), 11, HELL, HORIZONTAL_ALIGNMENT_CENTER, 16)
+			if not g.hand(): kreis(p + Vector2(r * .8, -r * .8), 8, TIN); tx(text, p + Vector2(r * .8 - 8, -r * .8 + 4), str((i + 1) % 10), 11, HELL, HORIZONTAL_ALIGNMENT_CENTER, 16)
 	if g.w.rueck.size():
 		var i := n if n > 1 else 0; var p := Vector2(x + (0.0 if gross else i * s + 6), y + (i * s + 4 if gross else 0.0)); if schmal: r = 19; s = 48; p = Vector2(a.end.x - 28, a.position.y + 124)
 		_kn["zurueck"] = Rect2(p - Vector2.ONE * s / 2, Vector2.ONE * s); kreis(p, r, Color(TIN, .75)); draw_arc(p + Vector2(1, 1), r * .48, -2.4, 1.6, 14, HELL, 3, true); draw_colored_polygon(PackedVector2Array([p + Vector2(-r * .62, -r * .05), p + Vector2(-r * .55, -r * .62), p + Vector2(-r * .05, -r * .35)]), HELL)
 	if _wahl():
-		var t: String = "%s aus %s" % [Moebel.ARTEN[g.moebel_i][1], Welt.NAME[g.mat]]
+		var t: String = "%s aus %s" % [Moebel.ARTEN[g.moebel_i][1] if Spiel.FORMEN[g.form][0] == "moebel" else g.fo.name_(), Welt.NAME[g.mat]]
+		if g.fo.form() == "oeffnung": t = g.fo.name_() + " ausschneiden"
 		if Spiel.FORMEN[g.form][0] == "stempel": t = "Neu kopieren" if g.vorlage_i == 0 else "Vorlage %d aus %s" % [g.vorlage_i, Welt.NAME[g.mat]]
 		var b := maxf(190.0, breit(text, t, 17) + 84); var q := Rect2(size.x / 2 - b / 2, a.end.y - (116 if not hoch or not g.hand() else 306 + mehr()), b, 36)
 		kasten(q, Color(TIN, .85), 18); tx(text, q.position + Vector2(0, 24), t, 17, HELL, HORIZONTAL_ALIGNMENT_CENTER, b); for e in [-1.0, 1.0]: var m := q.get_center() + Vector2(e * (b / 2 - 18), 0); draw_colored_polygon(PackedVector2Array([m + Vector2(e * 7, 0), m + Vector2(-e * 4, -8), m + Vector2(-e * 4, 8)]), GELB); _kn["mo-" if e < 0 else "mo+"] = Rect2(m - Vector2(26, 26), Vector2(52, 52))
@@ -192,6 +228,7 @@ func _formbild(i: int, p: Vector2, r: float) -> void:
 		5: kasten(Rect2(p + Vector2(-r * .28, -r * .6), Vector2(r * .56, r * 1.2)), f, 4); kasten(Rect2(p + Vector2(-r * .42, -r * .66), Vector2(r * .84, r * .24)), f, 3)
 		6: draw_arc(p, r * .45, 0, TAU, 20, f, r * .24, true)
 		8: kasten(Rect2(p + Vector2(-r * .6, -r * .3), Vector2(r * 1.2, r * .5)), f, 6); kasten(Rect2(p + Vector2(-r * .32, -r * .58), Vector2(r * .64, r * .5)), f, 5); for s in [-.34, .34]: kreis(p + Vector2(r * s, r * .3), r * .24, f); kreis(p + Vector2(r * s, r * .3), r * .1, HELL)
+		9: draw_colored_polygon(_bogen(p + Vector2(0, -r * .1), r * .5, PI, TAU), f); kasten(Rect2(p + Vector2(-r * .5, -r * .15), Vector2(r, r * .72)), f, 2); draw_colored_polygon(_bogen(p + Vector2(0, -r * .02), r * .27, PI, TAU), HELL); draw_rect(Rect2(p + Vector2(-r * .27, -r * .04), Vector2(r * .54, r * .62)), HELL)
 		7: kasten(Rect2(p + Vector2(-r * .55, -r * .55), Vector2(r * .75, r * .75)), Color(f, .45), 5); kasten(Rect2(p + Vector2(-r * .2, -r * .2), Vector2(r * .75, r * .75)), f, 5)
 func _welle(p: Vector2, r: float) -> PackedVector2Array:
 	var o := PackedVector2Array()
@@ -199,7 +236,7 @@ func _welle(p: Vector2, r: float) -> PackedVector2Array:
 	return o
 func _finger(a: Rect2, hoch: bool) -> void:
 	var k := gr(); var li: bool = g.einst.links; var o := g.stick_o if g._finger.values().has("stick") else Vector2(a.position.x + 86 if not li else a.end.x - 86, a.end.y - 92); kreis(o, 52, Color(TIN, .28)); draw_arc(o, 52, 0, TAU, 40, Color(HELL, .6), 3, true); kreis(o + Vector2(g.stick.x, -g.stick.y) * 34, 23, Color(HELL, .85))
-	var st := "Stellen" if Spiel.FORMEN[g.form][0] == "moebel" or (Spiel.FORMEN[g.form][0] == "stempel" and g.vorlage_i > 0) else "Kopieren" if Spiel.FORMEN[g.form][0] == "stempel" else "Räder" if Spiel.FORMEN[g.form][0] == "fahrzeug" else "Sprühen"
+	var st := "Stellen" if Spiel.FORMEN[g.form][0] == "moebel" or (Spiel.FORMEN[g.form][0] == "stempel" and g.vorlage_i > 0) else "Kopieren" if Spiel.FORMEN[g.form][0] == "stempel" else "Räder" if Spiel.FORMEN[g.form][0] == "fahrzeug" else "Sprühen" if Spiel.FORMEN[g.form][0] == "strang" or g.nacht_.visier else "Schnitt" if g.form == 9 else "Bauen"
 	for e: Array in [["spr", Vector2(-62, -72), 42.0, Color(Welt.FARBE[g.mat]), st, g.spruehen], ["sau", Vector2(-150, -50), 33.0, KOR, "Saugen", g.saugen], ["hopp", Vector2(-52, -160), 27.0, HELL, "Hupe" if g.sp.faehrt and g.sp.faehrt.art != "flitzer" else "Hopp", false]]:
 		var v: Vector2 = e[1] * k; var p := Vector2(a.end.x + v.x if not li else a.position.x - v.x, a.end.y + v.y); var r: float = e[2] * k; _kn[e[0]] = Rect2(p - Vector2.ONE * (r + 6), Vector2.ONE * (r + 6) * 2); kreis(p, r + 3, TIN); kreis(p, r * (.92 if e[5] else 1.0), e[3]); var z := int((14 if e[2] > 30 else 12) * k); tx(text, p + Vector2(-r, z * .36), e[4], z, TIN, HORIZONTAL_ALIGNMENT_CENTER, r * 2)
 func knopf_bei(p: Vector2) -> String:
@@ -271,6 +308,8 @@ func _buch(a: Rect2, hoch: bool) -> void:
 	elif buch_tab == 1: _erfolge(r, hoch)
 	else: _optionen(r, hoch)
 var vorhang := 0.0
+var vorhang_t := "Gute Reise!"
+var treffer := 0.0                # gerade von einer Kante erwischt
 var _fu := 0
 var _fu_s := ""
 var _fu_t := 0.0
@@ -309,7 +348,7 @@ func _erfolge(r: Rect2, hoch: bool) -> void:
 		var e: Array = Auftraege.ERFOLGE[i]; var w: float = g.au.stand.get(e[0], 0); var da: bool = w >= e[3]; var p := r.position + Vector2(16 + (i / ze) * sb, 66 + (i % ze) * zh); _stern(p + Vector2(18, zh / 2), 12, GELB if da else Color(TIN, .18))
 		tx(text, p + Vector2(40, zh * .42), e[1], 16, TIN); tx(text, p + Vector2(40, zh * .42 + 15), e[2], 12, Color("8a5f6e")); tx(text, p + Vector2(0, zh * .42), "geschafft" if da else "%d / %d" % [int(w), e[3]], 12, TUE.darkened(.2) if da else Color("8a5f6e"), HORIZONTAL_ALIGNMENT_RIGHT, sb - 14)
 func _optionen(r: Rect2, hoch: bool) -> void:
-	var e := g.einst; var K := [["heim", "Zurück zu meiner Insel", GELB] if g.besuch != "" else ["teile", "Insel als Link teilen", GELB], ["e_grafik", "Grafik: " + ["Auto", "Schön", "Schnell"][e.grafik]], ["e_blick", "Umschauen: " + ["Langsam", "Normal", "Schnell"][e.blick]], ["e_musik", "Musik: " + ("An" if e.musik else "Aus")]]
+	var e := g.einst; var K := [["heim", "Zurück zu meiner Insel", GELB] if g.besuch != "" else ["teile", "Insel als Link teilen", GELB], ["e_grafik", "Grafik: " + ["Auto", "Schön", "Schnell"][e.grafik]], ["e_blick", "Umschauen: " + ["Langsam", "Normal", "Schnell"][e.blick]], ["e_musik", "Musik: " + ("An" if e.musik else "Aus")], ["e_friedlich", "Kanten: " + ("Aus, nur bauen" if e.friedlich else "An")]]
 	if g.hand(): K.append_array([["e_vibra", "Vibration: " + ("An" if e.vibra else "Aus")], ["e_gross", "Knöpfe: " + ("Groß" if e.gross else "Normal")], ["e_links", "Sprühen mit: " + ("Links" if e.links else "Rechts")]])
 	var n := 1 if hoch else 2; var b := (r.size.x - 32 - (n - 1) * 10) / n; var i := 0
 	for k: Array in K:
@@ -342,7 +381,7 @@ func tippe(p: Vector2) -> bool:
 		"tab0", "tab1", "tab2": buch_tab = int(n[3]); Sfx.play("klick")
 		"teile": Sfx.play("klick"); g.teile()
 		"heim": g.heim()
-		"e_grafik", "e_blick", "e_musik", "e_links", "e_gross", "e_vibra": g.stelle_ein(n.substr(2))
+		"e_grafik", "e_blick", "e_musik", "e_friedlich", "e_links", "e_gross", "e_vibra": g.stelle_ein(n.substr(2))
 		"misch": g.mische_auf()
 		_:
 			if n.begins_with("ms"): mseite += 1 if n == "ms+" else -1; Sfx.play("klick")

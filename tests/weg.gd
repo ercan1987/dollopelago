@@ -6,7 +6,10 @@ var bilder := false
 func soll(n: String, ok: bool) -> void:
 	print(("OK " if ok else "FEHLER ") + n + "   [%.1f s, Spielzeit %.1f, offen %d, jobs %d]" % [Time.get_ticks_msec() / 1000.0, g.t, g.w._schmutz.size(), g.jobs.size()])
 	if not ok: fehler += 1
-func bild(n: String) -> void: if bilder: await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("/tmp/in_%s.png" % n)
+func bild(n: String) -> void:
+	if not bilder: return
+	RenderingServer.render_loop_enabled = true; for i in 3: await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("/tmp/in_%s.png" % n); RenderingServer.render_loop_enabled = false      # nur mit --fixed-fps
 func warte(s: float) -> void:
 	var z := g.t + s
 	while g.t < z: await get_tree().process_frame
@@ -33,6 +36,11 @@ func sau(an: bool) -> void:
 	if g.hand(): finger(2, g.hud._kn["sau"].get_center(), an)
 	else: maus(MOUSE_BUTTON_RIGHT, an)
 func hin(p: Vector3) -> void: g.sp.position = Vector3(p.x, g.w.boden(p.x, p.z) + .1, p.z); g.sp.v = Vector3.ZERO; await warte(.4)
+## Dorthin stellen, wo man den Bewohner frei sieht und die Kuppel auf ihm einrastet
+func kuppelplatz(k: Kiesel) -> void:
+	for i in 10:
+		var a := .65 + i * .63; await hin(k.position + Vector3(cos(a), 0, sin(a)) * 5.4); schau(k.position + Vector3(0, .2, 0)); await warte(.15)
+		if g.fo.plan.has("tf") and g.fo.plan.tf.origin.distance_to(k.position) < .3: return
 func grab(p: Vector3, m: int, n: int) -> void:
 	await hin(p + Vector3(1.6, 0, 1.6)); schau(p); sau(true)
 	for i in 200:
@@ -52,7 +60,8 @@ func misch(a: String, b: String) -> void:
 	await warte(.1)
 func fuelle(m: int, n: int) -> void: g.lager[m] = maxi(g.lager.get(m, 0), n)
 func _ready() -> void:
-	var a := OS.get_cmdline_user_args(); bilder = "--bilder" in a; get_window().size = Vector2i(1280, 720)
+	var a := OS.get_cmdline_user_args(); bilder = "--bilder" in a; if bilder: RenderingServer.render_loop_enabled = false
+	get_window().size = Vector2i(1280, 720)
 	for x in a: if x.split("x").size() == 2 and x.split("x")[0].is_valid_int(): get_window().size = Vector2i(int(x.split("x")[0]), int(x.split("x")[1]))
 	g = load("res://scenes/main.tscn").instantiate(); add_child(g); await get_tree().process_frame; await get_tree().process_frame; await get_tree().process_frame
 	await knopf("start"); soll("Spiel läuft", g.stand == "spiel"); await warte(.6); soll("Spieler steht am Boden", g.sp.steht)
@@ -64,7 +73,14 @@ func _ready() -> void:
 	await hin(Vector3(5.5, 0, 10)); schau(g.sp.auge() + Vector3(0, -.9, -1)); sau(true); await warte(1.6); await bild("saugen"); sau(false); soll("Erde aufgesaugt (%d), Auftrag 1" % g.roh(), g.auftrag >= 1)
 	await hin(Vector3(5.5, 0, 12)); schau(g.sp.auge() + Vector3(-.5, .1, -1)); spr(true)
 	for i in 34: g.sp.dreh -= .03; g.sp.neig = .1 + sin(i * .5) * .22; await warte(.05)
-	await bild("wurst"); spr(false); await warte(.8); soll("Wurst gesprüht (%d)" % g.gebaut, g.auftrag == 9)
+	await bild("wurst"); spr(false); await warte(.8); soll("Wurst gesprüht (%d)" % g.gebaut, g.auftrag == 23)
+	# Erste Kante rund saugen, Murmel zum Urklecks
+	var na := g.nacht_; await warte(1.2); st0 = g.t; soll("Erste Kante da", na.kanten.size() == 1); sau(true)
+	while na.kanten.size() and g.t - st0 < 15:
+		if na.kanten[0].position.distance_to(g.sp.position) > 6: await hin(na.kanten[0].position + Vector3(3, 0, 2))
+		if na.kanten.size(): schau(na.kanten[0].mitte())
+		await get_tree().process_frame
+	sau(false); await bis(func() -> bool: return g.auftrag == 24 and na.murmeln > 0, 6); soll("Kante rund (%.1f s), Murmeln %d" % [g.t - st0, na.murmeln], g.auftrag == 24 and na.murmeln > 0); await hin(na.ort + Vector3(2.6, 0, 2.2)); await bis(func() -> bool: return g.auftrag == 9, 5); await bild("urklecks"); soll("Urklecks gefüttert (%d)" % na.satt, na.satt > 0)
 	# Schlüssel freisaugen
 	var sl := g.de.schluessel.position; soll("Schlüssel-Auftrag", g.auftrag == 9); await hin(sl + Vector3(2.2, 0, 1.2)); st0 = g.t
 	schau(sl + Vector3(0, .7, 0)); sau(true); await warte(.3); await bild("schluessel")
@@ -79,8 +95,10 @@ func _ready() -> void:
 		if zi == null: continue
 		var d: Vector3 = zi - f.position; var wi := wrapf(atan2(d.x, d.z) - f.gier, -PI, PI)
 		if f.rumms > .2 or festt > 1.5: g.stick = Vector2(.9, -1); await warte(1.1); festt = 0
+		elif int(g.t - st0) % 12 > 9 and absf(wi) > .8: g.stick = Vector2(clampf(wi * 2, -1, 1), -1)      # nicht ewig im Kreis um die Blase
 		else: g.stick = Vector2(clampf(-wi * 2, -1, 1), 1 if absf(wi) < 1.4 else .45)
 		festt = festt + .016 if absf(f.tempo) < .6 else 0.0
+		if "--spur" in OS.get_cmdline_user_args() and Engine.get_process_frames() % 120 == 0: print("Info Mischer ", f.position.snappedf(.1), " Ziel ", zi, " Tempo %.1f geplatzt %d" % [f.tempo, g.de.geplatzt])
 		if absf(g.t - st0 - 1.6) < .02: await bild("fahrt")
 	g.stick = Vector2.ZERO; soll("Fünf Blasen platt (%.0f s, Spitze %.0f km/h, Beeren %d)" % [g.t - st0, mx * 3.6, g.taschen.saft], g.auftrag == 20 and g.taschen.saft >= 5); await knopf("steig"); await warte(.4); soll("Ausgestiegen, steht %s" % g.sp.steht, g.sp.faehrt == null)
 	f.position = Vector3(1.5, g.w.boden(1.5, 9.5), 9.5); f.tempo = 0.0
@@ -93,15 +111,24 @@ func _ready() -> void:
 	await grab(Vector3(-13.6, 7.0, 9.6), Welt.STEIN, 170); await grab(Vector3(1.5, 5.4, 14.6), Welt.SAND, 340); soll("Stein %d und Sand %d gefunden" % [g.lager.get(Welt.STEIN, 0), g.lager.get(Welt.SAND, 0)], g.menge_von("stein") >= 2 and g.menge_von("sand") >= 1)
 	await misch("sand", "stein"); await warte(.7); soll("Beton gemischt, Auftrag 3", g.auftrag == 3 and g.lager.get(Welt.BETON, 0) >= 300)
 	var r := g.au.rita.position; await hin(r + Vector3(4.6, 0, 3.6)); schau(r + Vector3(0, .2, 0)); spr(true); await warte(.75); await bild("kuppel1"); spr(false); await warte(.12); await bild("kuppel2"); await warte(2.0); await bild("kuppel3"); soll("Kuppel über Rita: %s, Beton übrig %d" % [g.haus(g.au.rita.position), g.lager.get(Welt.BETON, 0)], g.auftrag == 4)
-	for i in 3: schau(g.au.rita.position + Vector3(1.6, .6 + i * .45, 1.3)); sau(true); await warte(.8); sau(false)
-	await warte(1.2); await bild("tuer"); soll("Tür gesaugt: %s" % g.haus(g.au.rita.position), g.auftrag == 12)
+	g.form_wahl(9); soll("Form Tür frei", g.form == 9); schau(g.au.rita.position + Vector3(1.9, .9, 1.5)); await warte(.2); await bild("tuer1"); spr(true); await warte(.1); spr(false)
+	await warte(1.2); await bild("tuer"); soll("Tür geschnitten: %s" % g.haus(g.au.rita.position), g.auftrag == 12)
 	fuelle(Welt.GUMMI, 200); g.mat = Welt.GUMMI; g.form_wahl(4); g.sp.position = r + Vector3(1.4, .2, 1.2)
 	for i in 2: g.moebel_i = [0, 2][i]; schau(r + Vector3([-1.2, 1.0][i], .05, [-.8, -1.4][i])); await warte(.15); spr(true); await warte(.15); spr(false); await warte(.15)
 	await warte(.7); await bild("moebel1"); soll("Zwei Möbel für Rita (%d)" % g.de.moebel.size(), g.auftrag == 5)
 	await hol("pilz", 2); soll("Leuchtpilze %d" % g.taschen.pilz, g.taschen.pilz >= 1); fuelle(Welt.STEIN, 200); await misch("pilz", "stein"); soll("Leuchtbeton", g.lager.get(Welt.LEUCHT, 0) >= 300 and g.mat == Welt.LEUCHT)
 	await hin(r + Vector3(4.4, 0, 3.4)); g.form_wahl(0); schau(r + Vector3(3.4, .3, -1)); spr(true)
 	for i in 30: g.sp.dreh += .022; g.sp.neig = lerpf(-.25, .45, sin(i / 29.0 * PI)); await warte(.05)
-	spr(false); await warte(3.5); schau(r + Vector3(0, 1.4, 0)); await warte(.2); await bild("nacht"); soll("Licht bei Rita (%d), Nacht %.1f" % [g.menge(r, 6, Welt.LEUCHT), g.nacht], g.auftrag == 6)
+	spr(false); await warte(3.5); schau(r + Vector3(0, 1.4, 0)); await warte(.2); await bild("nacht"); soll("Licht bei Rita (%d), Nacht %.1f" % [g.menge(r, 6, Welt.LEUCHT), g.nacht], g.auftrag == 25); await warte(10); soll("Danach wird es hell und bald wieder Nacht (%.0f s)" % na.bis(), na.bis() > 40 and na.bis() < 81)
+	# Erste richtige Nacht: Wand bauen, Kanten rund machen, füttern
+	fuelle(Welt.BETON, 700); g.mat = Welt.BETON; var ri := Vector3(cos(na.richtung), 0, sin(na.richtung)); await hin(na.ort + ri * 2.4); g.form_wahl(2); schau(na.ort + ri * 5.5 + Vector3(0, -.2, 0)); await warte(.3); await bild("wall1"); spr(true); await warte(.1); g.sp.dreh += .55; await warte(.3); await bild("wall2"); spr(false); await warte(1.5); await bild("wall3"); soll("Wand gebaut (Beton %d)" % g.lager[Welt.BETON], g.lager[Welt.BETON] < 650)
+	g.tageszeit = Nacht.TAG - 1; await warte(2.5); soll("Nacht läuft, Text: %s" % g.texte().t, na.laeuft); st0 = g.t; g.sp.position = na.ort + ri * 3.4 + Vector3(0, 3, 0)
+	while na.laeuft and g.t - st0 < 100:
+		var kb: Kante = null; for x in na.kanten: if kb == null or x.position.distance_to(na.ort) < kb.position.distance_to(na.ort): kb = x
+		if kb and kb.position.distance_to(g.sp.position) > 6.5: await hin(kb.position + (na.ort - kb.position).normalized() * 4)
+		if kb and is_instance_valid(kb) and kb.leben > 0: schau(kb.mitte())
+		sau(kb != null); await get_tree().process_frame
+	sau(false); await warte(5); soll("Nacht überstanden, Leben %.0f, Murmeln %d" % [na.leben, na.murmeln], na.naechte == 1 and g.auftrag == 26); await hin(na.ort + Vector3(2.6, 0, 2.2)); await bis(func() -> bool: return g.auftrag == 6, 8); soll("Urklecks Stufe %d" % na.stufe, na.stufe == 2 and g.auftrag == 6); g.einst.friedlich = true; g.tageszeit = 0
 	# Brücke
 	fuelle(Welt.BETON, 400); g.mat = Welt.BETON; await hin(Vector3(10.9, 0, -8.6)); g.form_wahl(3); var an := g.sp.auge() + Vector3(1.8, -1.45, -1.2); schau(an); spr(true); await warte(.3); schau(Vector3(18.4, g.w.boden(18.4, -14.4) + .1, -14.4)); await warte(.5); await bild("bruecke1"); spr(false); await warte(2.5); await bild("bruecke2")
 	var weg := g.au.ole.position - g.sp.position; schau(g.au.ole.position + Vector3(0, 1.4, 0)); g.stick = Vector2(0, 1); schau(Vector3(18.4, 7.8, -14.4)); await bis(func() -> bool: return g.sp.position.x > 17.6, 4.0); var ok: bool = await bis(func() -> bool: schau(g.au.ole.position + Vector3(0, 1.4, 0)); return g.auftrag == 7, 8.0); g.stick = Vector2.ZERO; soll("Trocken über die Brücke (Rest %.1f von %.1f m, schwimmt %s)" % [g.sp.position.distance_to(g.au.ole.position), weg.length(), g.sp.schwimmt], ok); await bild("ole")
@@ -109,24 +136,24 @@ func _ready() -> void:
 	for x in g.leute: print("Info %s bei %s, Weg offen %d" % [x.name_, x.position.round(), x.weg.size()])
 	if g.leute.size() < 8: print("Fehler: %d (abgebrochen)" % (fehler + 1)); get_tree().quit(); return
 	# Glashaus für Kiri
-	var k: Kiesel = g.leute.filter(func(x: Kiesel) -> bool: return x.name_ == "Kiri")[0]; k.weg.clear(); await warte(.3); fuelle(Welt.GLAS, 900); g.mat = Welt.GLAS; await hin(k.position + Vector3(4.4, 0, 3.4)); g.form_wahl(1); schau(k.position + Vector3(0, .2, 0)); spr(true); await warte(.7); spr(false); await warte(1.5); for i in 3: schau(k.position + Vector3(1.6, .6 + i * .45, 1.3)); sau(true); await warte(.8); sau(false)
+	var k: Kiesel = g.leute.filter(func(x: Kiesel) -> bool: return x.name_ == "Kiri")[0]; k.weg.clear(); await warte(.3); fuelle(Welt.GLAS, 900); g.mat = Welt.GLAS; g.form = 1; g.fo.wahl.kuppel = 1; await kuppelplatz(k); await warte(.2); await bild("glas1"); spr(true); await warte(.3); spr(false); await warte(1.5)
 	await warte(1.2); await bild("glas"); soll("Kiri hat ihr Glashaus: %s" % g.haus(k.position), k.hat_haus and g.auftrag == 21)
 	# Möbel
 	g.form_wahl(4); await hin(k.position + Vector3(4.4, 0, 3.4)); g.sp.position = k.position + Vector3(1.4, .2, 1.2); fuelle(Welt.GUMMI, 200); g.mat = Welt.GUMMI
 	for i in 3: g.moebel_i = [0, 3, 6][i]; schau(k.position + Vector3([-1.2, 1.0, .2][i], .05, [-.8, -1.4, -.4][i])); await warte(.15); spr(true); await warte(.15); spr(false); await warte(.15)
 	schau(k.position + Vector3(-.3, .5, -.8)); await warte(.6); await bild("moebel"); soll("Möbel gestellt (%d)" % g.de.moebel.size(), g.de.moebel.size() >= 2 and g.auftrag == 21)
 	# Eigenes Fahrzeug aus Gummi, dann Kiris Rennen
-	fuelle(Welt.GUMMI, 300); g.mat = Welt.GUMMI; g.form_wahl(0); await hin(Vector3(-10, 0, 4)); g.sp.dreh = PI / 2; g.sp.neig = -.62; await warte(.1); spr(true); for i in 20: g.sp.dreh += .02 * (1 if i % 8 < 4 else -1); await warte(.05)
+	fuelle(Welt.GUMMI, 300); g.mat = Welt.GUMMI; g.form_wahl(0); g.fo.wahl.strang = 0; await hin(Vector3(-10, 0, 4)); g.sp.dreh = PI / 2; g.sp.neig = -.62; await warte(.1); spr(true); for i in 20: g.sp.dreh += .02 * (1 if i % 8 < 4 else -1); await warte(.05)
 	spr(false); await warte(.6);
-	g.form_wahl(8); soll("Form Fahrzeug frei", g.form == 8); await warte(.2); spr(true); await warte(.9); await bild("raeder"); spr(false); await warte(1.6); await bild("flitzer"); soll("Aus dem Klumpen wurde ein %s" % (g.eigene[-1].fahrname() if g.eigene else "nichts"), g.eigene.size() == 1)
+	g.form_wahl(8); soll("Form Fahrzeug frei", g.form == 8); g.fo.groesse.fahrzeug = 2.6; await warte(.2); spr(true); await warte(.3); await bild("raeder"); spr(false); await warte(1.6); await bild("flitzer"); soll("Aus dem Klumpen wurde ein %s" % (g.eigene[-1].fahrname() if g.eigene else "nichts"), g.eigene.size() == 1)
 	if g.eigene.size(): var fl := g.eigene[0]; g.sp.position = fl.position + Vector3(1.6, .3, 1.0); await warte(.3); await knopf("steig"); g.stick = Vector2(0, 1); await warte(1.6); g.stick = Vector2.ZERO; soll("Fährt: %s, %.0f km/h" % [g.sp.faehrt == fl, fl.tempo * 3.6], g.auftrag == 22); await warte(.8)
 	var T := g.rennen.tore(); soll("Kiris Tore stehen (%d)" % T.size(), T.size() >= 5); await bild("tore")
 	for m: Dictionary in T: var q: Vector3 = Basis(Vector3.UP, m.d) * Vector3(0, .8, 1.2); g.sp.faehrt.position = m.p - q + Vector3(0, .8, 0); await warte(.1); g.sp.faehrt.position = m.p + Vector3(q.x, .8, q.z); await warte(.25)
 	await warte(.3); soll("Rennen gewonnen: %s" % g.hud._sag, g.auftrag == 13); await knopf("steig"); await warte(.3); g.form_wahl(0)
 	# Vorlage: Ritas Haus kopieren und für Mina aus Keramik hinstellen
 	var mina: Kiesel = g.leute.filter(func(x: Kiesel) -> bool: return x.name_ == "Mina")[0]; mina.position = Vector3(6, g.w.boden(6, -11.5), -11.5); mina.weg = []; g.form_wahl(7); soll("Vorlagen frei", g.form == 7); var rh := g.au.bauten.filter(func(x: Dictionary) -> bool: return x.f == "kuppel" and x.m == Welt.BETON)
-	await hin(r + Vector3(5.2, 0, 4)); schau(r + Vector3(1.2, 2.2, .8)); await warte(.1); spr(true); await warte(1.5); await bild("vorlage1"); spr(false); await warte(.3); soll("Haus kopiert (%s)" % [g.vorlagen.map(func(v: Dictionary) -> Dictionary: return v.n)], g.vorlagen.size() == 1)
-	fuelle(Welt.KERAMIK, 900); g.mat = Welt.KERAMIK; var mp := mina.position; await hin(mp + Vector3(-4.6, 0, 3.6)); schau(mp + Vector3(0, .2, 0)); await warte(.2); await bild("vorlage2"); spr(true); await warte(.15); spr(false); await warte(1.6); await bild("vorlage3"); soll("Kopie aus Keramik für Mina: %s, Keramik %d, übrig %d" % [g.haus(mina.position), g.menge(mina.position, 5.5, Welt.KERAMIK), g.lager[Welt.KERAMIK]], mina.hat_haus); g.form_wahl(0)
+	await hin(r + Vector3(5.2, 0, 4)); schau(r + Vector3(1.2, 2.2, .8)); g.fo.groesse.stempel = 4.6; await warte(.1); spr(true); await warte(.3); await bild("vorlage1"); spr(false); await warte(.3); soll("Haus kopiert (%s)" % [g.vorlagen.map(func(v: Dictionary) -> Dictionary: return v.n)], g.vorlagen.size() == 1)
+	fuelle(Welt.KERAMIK, 900); g.mat = Welt.KERAMIK; var mp := mina.position; await hin(mp + Vector3(-4.6, 0, 3.6)); g.fo._key = ""; schau(mp + Vector3(0, .2, 0)); await warte(.2); await bild("vorlage2"); spr(true); await warte(.15); spr(false); await warte(1.6); await bild("vorlage3"); soll("Kopie aus Keramik für Mina: %s, Keramik %d, übrig %d" % [g.haus(mina.position), g.menge(mina.position, 5.5, Welt.KERAMIK), g.lager[Welt.KERAMIK]], mina.hat_haus); g.form_wahl(0)
 	# Kahn
 	var b := g.de.kahn; g.sp.position = b.position + Vector3(0, 1.2, 0); await warte(.3); await knopf("steig"); soll("Sitzt im Kahn", g.sp.faehrt == b)
 	var z := g.au.asch.position; var st := g.t
@@ -142,13 +169,13 @@ func _ready() -> void:
 	for i in 6: schau(g.de.leck + Vector3(sin(i * 2.0) * .5, .1 * i - .2, cos(i * 2.0) * .5)); spr(true); await warte(.4); spr(false); await warte(.1)
 	await warte(.8); soll("Leck gestopft (%d)" % g.menge(g.de.leck, 1.6, Welt.KERAMIK), g.auftrag == 15); await warte(3.0); await bild("vulkan2")
 	# Turm für Bruno
-	fuelle(Welt.BETON, 1700); g.mat = Welt.BETON; g.form_wahl(5); var br := g.au.bruno.position; await hin(Vector3(26.4, 0, 13.6)); schau(Vector3(25.8, g.w.boden(25.8, 18.4), 18.4)); spr(true); await warte(2.0); await bild("turm1"); spr(false); await warte(3.0); await bild("turm2"); soll("Turm steht (%.1f m), übrig %d" % [g.au._turm(br), g.lager[Welt.BETON]], g.auftrag == 16)
+	fuelle(Welt.BETON, 1700); g.mat = Welt.BETON; g.form_wahl(5); var br := g.au.bruno.position; await hin(Vector3(26.4, 0, 13.6)); schau(Vector3(25.8, g.w.boden(25.8, 18.4), 18.4)); await warte(.2); spr(true); await warte(.3); g.sp.neig = .62; await warte(.4); await bild("turm1"); spr(false); await warte(3.0); await bild("turm2"); soll("Turm steht (%.1f m), übrig %d" % [g.au._turm(br), g.lager[Welt.BETON]], g.auftrag == 16)
 	var tu := Vector3.ZERO; for x in range(-10, 11): for q in range(-10, 11): var h2 := g.w.boden(br.x + x * .8, br.z + q * .8); if h2 > tu.y and g.w.stoff(Vector3(br.x + x * .8, h2 - .1, br.z + q * .8)) == Welt.BETON: tu = Vector3(br.x + x * .8, h2, br.z + q * .8)
 	print("Info Turmspitze %s" % tu)
 	# Wendelrampe hochlaufen
 	var j: Vector3 = g._letzter_turm.m
 	var tr: Vector3 = g._letzter_turm.t; g.sp.position = j + tr * 1.4 + Vector3(0, .5, 0); await warte(.3); var wk := atan2(tr.z, tr.x); st = g.t; var ho := 0.0
-	schau(Vector3(j.x + tr.x * 1.45, g.sp.auge().y, j.z + tr.z * 1.45)); g.stick = Vector2(0, 1); await bis(func() -> bool: return Vector2(g.sp.position.x - j.x, g.sp.position.z - j.z).length() < 1.6, 2.5); g.stick = Vector2.ZERO; print("Info drin %s Turm %s" % [g.sp.position - j, tr])
+	schau(Vector3(j.x + tr.x * 1.45, g.sp.auge().y, j.z + tr.z * 1.45)); g.stick = Vector2(0, 1); print("Info Säule ", range(-6, 8).map(func(q: int) -> String: return "%d:%.1f" % [q, g.w.abstand(j + tr * 1.4 + Vector3(0, q * .5, 0))]), " ", g.sp.position - j); await bis(func() -> bool: return Vector2(g.sp.position.x - j.x, g.sp.position.z - j.z).length() < 1.6, 2.5); g.stick = Vector2.ZERO; print("Info drin %s Turm %s" % [g.sp.position - j, tr])
 	while g.t - st < 14:
 		var q := g.sp.position - j; var wq := atan2(q.z, q.x) + .55; schau(Vector3(j.x + cos(wq) * 1.42, g.sp.auge().y, j.z + sin(wq) * 1.42)); g.stick = Vector2(0, .75); await get_tree().process_frame; ho = maxf(ho, g.sp.position.y - j.y)
 		if absf(g.t - st - 2.2) < .02: await bild("wendel")
@@ -168,7 +195,7 @@ func _ready() -> void:
 	for i in 3: g.form_wahl(0)
 	await knopf("buch"); await warte(.2); await bild("buch"); soll("Buch offen, Erfolge %s" % g.au.stand, g.stand == "buch"); await knopf("zu"); soll("Buch zu", g.stand == "spiel")
 	# Wand und Knall
-	fuelle(Welt.KERAMIK, 900); g.mat = Welt.KERAMIK; await hin(Vector3(-2, 0, 11)); g.form_wahl(2); schau(g.sp.auge() + Vector3(-1.5, -1.0, -2)); spr(true); for i in 30: g.sp.dreh -= .035; await warte(.05)
+	fuelle(Welt.KERAMIK, 900); g.mat = Welt.KERAMIK; await hin(Vector3(-2, 0, 11)); g.fo.wahl.wand = 0; g.form = 2; schau(g.sp.auge() + Vector3(-1.5, -1.0, -2)); spr(true); for i in 30: g.sp.dreh -= .035; await warte(.05)
 	spr(false); await warte(.8); await bild("wand"); soll("Wand aus Keramik %d" % g.menge(g.sp.position, 6, Welt.KERAMIK), g.menge(g.sp.position, 6, Welt.KERAMIK) > 90)
 	g.de.mischer.position = Vector3(1.5, 7, 9.5); g.de.mischer.tempo = 0; g.taschen.glut = 1; g.taschen.saft = 1; await misch("glut", "saft"); await warte(.3); soll("Knall schleudert weg", g.entdeckt.has(-1)); await warte(3)
 	# Graben unter sich, dann nicht feststecken

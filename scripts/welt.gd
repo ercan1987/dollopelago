@@ -12,11 +12,11 @@ static var O := O0                # Ecke des Fensters, wandert mit dem Spieler
 static var ecke := Vector2i.ZERO  # Fensterecke in Brocken (12,8 m). (0, 0) = Heimatinsel
 const K := 40.0
 const WASSER := 5.0
-enum {LUFT, SAND, LEHM, STEIN, GRAS, BETON, GLAS, GUMMI, LEUCHT, KERAMIK, SEIFE, MOOS, HONIG, TURBO, WOLKE, REGEN, ASCHE, BASALT, MOOR, ZUCKER, PILZROT, PILZHELL, SCHNEE = 242, EIS, DUENE, TERRA, KRISTALL, LILA, KORALLE}
+enum {LUFT, SAND, LEHM, STEIN, GRAS, BETON, GLAS, GUMMI, LEUCHT, KERAMIK, SEIFE, MOOS, HONIG, TURBO, WOLKE, REGEN, ASCHE, BASALT, MOOR, ZUCKER, PILZROT, PILZHELL, SCHNEE = 242, EIS, DUENE, TERRA, KRISTALL, LILA, KORALLE, ECK}
 ## Stoffe: 1 bis 21 Grundstoffe, 22 bis 76 Mischungen aus zwei, 77 bis 241 aus drei der elf gemischten Stoffe, ab 242 Böden ferner Inseln
 const _NAME := ["", "Sand", "Lehm", "Stein", "Gras", "Beton", "Glas", "Gummi", "Leuchtbeton", "Keramik", "Seife", "Moos", "Kletterhonig", "Turbolack", "Wolkenwatte", "Regenbogen", "Asche", "Basalt", "Moor", "Zuckergras", "Pilz", "Pilz"]
 const _FARBE := ["000000", "f3d69c", "c9794f", "9d93a8", "7dbb63", "dcd8cf", "a8e6ea", "f0688f", "ffe27a", "2fa9a0", "c9b8f5", "4f9c57", "f7a823", "e8452f", "f6f3ff", "ff9ad0", "8f7f92", "5d4a68", "4fae98", "f7b6cf", "ef6a5a", "f6e6cf"]
-const _BODEN := {SCHNEE: ["Schnee", "eef4fb", 0.35, SAND], EIS: ["Eis", "9fdcf2", 2.0, GLAS], DUENE: ["Wüstensand", "f0b56a", 0.0, SAND], TERRA: ["Terrakotta", "d2714c", 0.0, LEHM], KRISTALL: ["Kristall", "b58cf2", 2.0, LEUCHT], LILA: ["Lilagras", "9a86d8", 1.0, LEHM], KORALLE: ["Koralle", "ff8f7d", 3.0, STEIN]}
+const _BODEN := {SCHNEE: ["Schnee", "eef4fb", 0.35, SAND], EIS: ["Eis", "9fdcf2", 2.0, GLAS], DUENE: ["Wüstensand", "f0b56a", 0.0, SAND], TERRA: ["Terrakotta", "d2714c", 0.0, LEHM], KRISTALL: ["Kristall", "b58cf2", 2.0, LEUCHT], LILA: ["Lilagras", "9a86d8", 1.0, LEHM], KORALLE: ["Koralle", "ff8f7d", 3.0, STEIN], ECK: ["Eckstein", "7d829e", 3.0, STEIN]}
 ## Was beim Aufsaugen im Tank landet
 static var ROHVON := {GRAS: LEHM, ASCHE: SAND, BASALT: STEIN, MOOR: LEHM, ZUCKER: SAND, PILZROT: LEHM, PILZHELL: SAND}
 ## Oberfläche für den Shader: 0 Erde, 1 Gras, 2 glatt, 3 gebaut, 4 Regenbogen, 5 Turbolack
@@ -336,10 +336,17 @@ static func form(f: String, p: Vector3, a: Vector3, b: Vector3, r: float, h: flo
 			var q := p - a; var d := absf(q.length() - h) - r; return maxf(d, -q.y - 2.6)
 		"wand":
 			var e := Vector2(b.x - a.x, b.z - a.z); var q := Vector2(p.x - a.x, p.z - a.z); var t := clampf(q.dot(e) / maxf(.001, e.length_squared()), 0, 1); var y := p.y - lerpf(a.y, b.y, t)
-			var u := q.distance_to(e * t) - r * .5; var w := maxf(-y - 2.0, y - h + r * .5); return Vector2(maxf(u, 0), maxf(w, 0)).length() + minf(maxf(u, w), 0) - r * .5
+			var u := q.distance_to(e * t) - r * .2; var w := maxf(-y - 2.0, y - h + r * .8); return Vector2(maxf(u, 0), maxf(w, 0)).length() + minf(maxf(u, w), 0) - r * .8
 		"bruecke":
 			var e := Vector2(b.x - a.x, b.z - a.z); var q := Vector2(p.x - a.x, p.z - a.z); var l := maxf(.01, e.length()); var t := clampf(q.dot(e) / (l * l), 0, 1); var y := p.y - (lerpf(a.y, b.y, t) + l * .13 * 4 * t * (1 - t) - r * .6)
 			var u := q.distance_to(e * t) - h; var w := absf(y) - r * .4; return Vector2(maxf(u, 0), maxf(w, 0)).length() + minf(maxf(u, w), 0) - r * .6
+		"ring":      # Ringmauer: b.x - a.x ist der Radius, a.y der Fuß
+			var q := p - a; var u := absf(Vector2(q.x, q.z).length() - (b.x - a.x)) - r * .2; var w := maxf(-q.y, q.y - h + r * .8); return Vector2(maxf(u, 0), maxf(w, 0)).length() + minf(maxf(u, w), 0) - r * .8
+		"rampe":      # wie die Brücke, nur gerade
+			var e := Vector2(b.x - a.x, b.z - a.z); var q := Vector2(p.x - a.x, p.z - a.z); var t := clampf(q.dot(e) / maxf(.01, e.length_squared()), 0, 1); var y := p.y - (lerpf(a.y, b.y, t) - r * .6)
+			var u := q.distance_to(e * t) - h; var w := absf(y) - r * .4; return Vector2(maxf(u, 0), maxf(w, 0)).length() + minf(maxf(u, w), 0) - r * .6
+		"platte":      # runde Scheibe, a liegt auf der Oberseite, h ist der Radius
+			var q := p - a; var u := Vector2(q.x, q.z).length() - h + r * .6; var w := absf(q.y + r) - r * .4; return Vector2(maxf(u, 0), maxf(w, 0)).length() + minf(maxf(u, w), 0) - r * .6
 		"turm":
 			# Hohler Turm mit Wendelrampe, Türöffnung und Aussichtsplatte. b zeigt zur Tür
 			var q := Vector2(p.x - a.x, p.z - a.z); var y := p.y - a.y; var l := q.length(); var wand := maxf(absf(l - 5.8) - r, maxf(-y - 2.6, y - h - 2.4)); var tuer := Vector2(b.x - a.x, b.z - a.z).normalized() * 5.8
@@ -360,13 +367,18 @@ static func rahmen(f: String, a: Vector3, b: Vector3, r: float, h: float) -> AAB
 		"kuppel": return AABB(a - Vector3(h + g, 6, h + g), Vector3((h + g) * 2, h + g + 6, (h + g) * 2))
 		"wand": var k := AABB(a, Vector3.ZERO).expand(b); return AABB(k.position - Vector3(g, 5, g), k.size + Vector3(g * 2, h + g + 5, g * 2))
 		"bruecke": var k := AABB(a, Vector3.ZERO).expand(b); var l := Vector2(b.x - a.x, b.z - a.z).length() * .13; return AABB(k.position - Vector3(h + g, g + 1, h + g), k.size + Vector3((h + g) * 2, l + g * 2 + 1, (h + g) * 2))
+		"ring": var q := b.x - a.x + g; return AABB(a - Vector3(q, 1, q), Vector3(q * 2, h + g + 1, q * 2))
+		"rampe": var k := AABB(a, Vector3.ZERO).expand(b); return AABB(k.position - Vector3(h + g, g + 1, h + g), k.size + Vector3((h + g) * 2, g * 2 + 1, (h + g) * 2))
+		"platte": return AABB(a - Vector3(h + g, r * 2 + 3, h + g), Vector3((h + g) * 2, r * 2 + 6, (h + g) * 2))
 		"turm": return AABB(a - Vector3(6 + g, 6, 6 + g), Vector3((6 + g) * 2, h + 12, (6 + g) * 2))
 		"roehre": return AABB(a, Vector3.ZERO).expand(b).grow(4 + g)
 	return AABB(a, Vector3.ZERO).expand(b).grow(g)
 
+## Wie weich eine Form in ihre Umgebung übergeht. Freihand verschmilzt, Wände und Kuppeln behalten eine klare Kante
+const WEICH := {"strang": 44, "roehre": 30}
 ## Trägt eine Schicht der Form auf (y in Zellen). Rückgabe: neu gefüllte Zellen
 func auftrag(f: String, a: Vector3, b: Vector3, r: float, h: float, m: int, y0: int, y1: int) -> int:
-	var k := rahmen(f, a, b, r, h); var x0 := maxi(1, floori(k.position.x)); var x1 := mini(N - 2, ceili(k.end.x)); var z0 := maxi(1, floori(k.position.z)); var z1 := mini(N - 2, ceili(k.end.z)); y0 = maxi(1, y0); y1 = mini(NY - 3, y1); var neu := 0; var klar := KLAR[m] == 1; var hohl := f == "roehre"; var e := b - a; var el := maxf(.01, e.length()); e /= el
+	var k := rahmen(f, a, b, r, h); var x0 := maxi(1, floori(k.position.x)); var x1 := mini(N - 2, ceili(k.end.x)); var z0 := maxi(1, floori(k.position.z)); var z1 := mini(N - 2, ceili(k.end.z)); y0 = maxi(1, y0); y1 = mini(NY - 3, y1); var neu := 0; var klar := KLAR[m] == 1; var hohl := f == "roehre"; var ww: int = WEICH.get(f, 18); var e := b - a; var el := maxf(.01, e.length()); e /= el
 	if y1 < y0 or x1 < x0 or z1 < z0: return 0
 	_merke(x0, y0, z0, x1, y1, z1); var lx := 999; var ly := 999; var lz := 999; var hx := -1; var hy := -1; var hz := -1
 	for y in range(y0, y1 + 1):
@@ -376,7 +388,7 @@ func auftrag(f: String, a: Vector3, b: Vector3, r: float, h: float, m: int, y0: 
 				var d := form(f, Vector3(x, y, z), a, b, r, h)
 				if d < 3.0:
 					var n := maxi(1, int(128 + d * K)); var v := S[i]; var w := mini(n, v)
-					if M[i] != m or v > 127: var q := maxi(0, 44 - absi(n - v)); if M[i] != m: w = maxi(1, w - q * q / 176)
+					if M[i] != m or v > 127: var q := maxi(0, ww - absi(n - v)); if M[i] != m: w = maxi(1, w - q * q / (ww * 4))
 					if w < v:
 						if v > 127 and w < 128: neu += 1; M[i] = m
 						elif n < v and n < 150 and (not klar or GEB[M[i]]): M[i] = m
@@ -409,6 +421,41 @@ func saug(p: Vector3, r: float) -> Dictionary:
 				i += 1
 	if hx >= 0: _melde(Vector3i(lx, ly, lz), Vector3i(hx, hy, hz))
 	return o
+
+## Schneidet eine saubere Öffnung. p: Mitte unten (Tür) oder Mitte (Fenster), d: waagerecht in die Wand hinein, Maße in Metern
+func schneide(p: Vector3, d: Vector3, halb: float, hoch: float, tief_: float, rund := false) -> Dictionary:
+	var c := (p - O) / V; halb /= V; hoch /= V; tief_ /= V; var o := {}; var g := int(maxf(maxf(halb, tief_), hoch if rund else 1.0)) + 4; var x0 := maxi(1, int(c.x) - g); var x1 := mini(N - 2, int(c.x) + g); var z0 := maxi(1, int(c.z) - g); var z1 := mini(N - 2, int(c.z) + g); var y0 := maxi(5, int(c.y - (halb if rund else 0.0)) - 3); var y1 := mini(NY - 3, int(c.y + (halb if rund else hoch)) + 4)
+	if y1 < y0 or x1 < x0 or z1 < z0: return o
+	_merke(x0, y0, z0, x1, y1, z1)
+	for y in range(y0, y1 + 1):
+		for z in range(z0, z1 + 1):
+			for x in range(x0, x1 + 1):
+				var q := Vector3(x, y, z) - c; var u := absf(q.x * d.z - q.z * d.x); var t := absf(q.x * d.x + q.z * d.z) - tief_; var e := 0.0
+				if rund: e = sqrt(u * u + q.y * q.y) - halb
+				elif q.y > hoch - halb: e = sqrt(u * u + (q.y - hoch + halb) * (q.y - hoch + halb)) - halb
+				else: e = maxf(u - halb, -q.y)
+				e = maxf(e, t); if e > 3.0: continue
+				var i := x + z * N + y * NN; var n := clampi(int(128 - e * K), 0, 255); var v := S[i]
+				if n > v:
+					if v < 128 and n > 127: o[M[i]] = o.get(M[i], 0) + 1
+					S[i] = n
+	_melde(Vector3i(x0, y0, z0), Vector3i(x1, y1, z1)); return o
+## Eine Kante beißt ein eckiges Stück heraus, der Rand wird grau. Rückgabe: Zahl der gefressenen Zellen
+func beiss(p: Vector3, halb: float) -> int:
+	var c := (p - O) / V; halb /= V; var g := int(halb) + 3; var x0 := maxi(2, int(c.x) - g); var x1 := mini(N - 3, int(c.x) + g); var z0 := maxi(2, int(c.z) - g); var z1 := mini(N - 3, int(c.z) + g); var y0 := maxi(8, int(c.y) - g); var y1 := mini(NY - 4, int(c.y) + g); var weg := 0
+	if y1 < y0 or x1 < x0 or z1 < z0: return 0
+	_merke(x0, y0, z0, x1, y1, z1)
+	for y in range(y0, y1 + 1):
+		for z in range(z0, z1 + 1):
+			for x in range(x0, x1 + 1):
+				var e := maxf(absf(x - c.x), maxf(absf(y - c.y), absf(z - c.z))) - halb; if e > 2.0: continue
+				var i := x + z * N + y * NN; var v := S[i]
+				if v < 128 and e > 0: M[i] = ECK
+				var n := clampi(int(128 - e * K), 0, 255)
+				if n > v:
+					if v < 128 and n > 127: weg += 1
+					S[i] = n
+	_melde(Vector3i(x0, y0, z0), Vector3i(x1, y1, z1)); return weg
 
 var tief := {}                     # Zeilen, deren Wassertiefe neu gelesen werden muss
 func _melde(a: Vector3i, b: Vector3i) -> void:
@@ -621,7 +668,8 @@ func _teilnetz(bx: int, by: int, bz: int) -> Variant:
 						var sa: int = s[j + CO[a]]; var sb: int = s[j + CO[b]]; var t := (128.0 - sa) / (sb - sa); q += Vector3(lerpf(CX[a], CX[b], t), lerpf(CY[a], CY[b], t), lerpf(CZ[a], CZ[b], t)); k += 1
 				q /= k
 				var s0: int = s[j]; var s1: int = s[j + 1]; var s2: int = s[j + N]; var s3: int = s[j + N + 1]; var s4: int = s[j + NN]; var s5: int = s[j + NN + 1]; var s6: int = s[j + NN + N]; var s7: int = s[j + NN + N + 1]
-				var no := Vector3(s1 + s3 + s5 + s7 - s0 - s2 - s4 - s6, s4 + s5 + s6 + s7 - s0 - s1 - s2 - s3, s2 + s3 + s6 + s7 - s0 - s1 - s4 - s5).normalized()
+				var qx := q.x; var qy := q.y; var qz := q.z; var px := 1 - qx; var py := 1 - qy; var pz := 1 - qz
+				var no := Vector3(((s1 - s0) * pz + (s3 - s2) * qz) * py + ((s5 - s4) * pz + (s7 - s6) * qz) * qy, ((s4 - s0) * pz + (s6 - s2) * qz) * px + ((s5 - s1) * pz + (s7 - s3) * qz) * qx, ((s2 - s0) * py + (s6 - s4) * qy) * px + ((s3 - s1) * py + (s7 - s5) * qy) * qx).normalized()
 				var f := Vector3.ZERO; var g := 0; var gl := 0.0; var ar := 0.0
 				for e in 8:
 					if (m >> e) & 1:
@@ -633,7 +681,7 @@ func _teilnetz(bx: int, by: int, bz: int) -> Variant:
 				f /= g
 				# Nischen dunkler: Abstand zweieinhalb Zellen vor der Fläche
 				var h := q + Vector3(x, y, z); var r := h + no * 2.6 + Vector3(0, .8, 0); var ao := 1.0
-				if r.x > 1 and r.z > 1 and r.y > 1 and r.x < N - 2 and r.z < N - 2 and r.y < NY - 2: ao = clampf((s[int(r.x + .5) + int(r.z + .5) * N + int(r.y + .5) * NN] - 128) / 104.0, 0, 1)
+				if r.x > 1 and r.z > 1 and r.y > 1 and r.x < N - 2 and r.z < N - 2 and r.y < NY - 2: var rx := int(r.x + .5); var ry := int(r.y + .5); var rz := int(r.z + .5); ao = clampf((s[rx + rz * N + ry * NN] - 128) / clampf(((rx - h.x) * no.x + (ry - h.y) * no.y + (rz - h.z) * no.z) * K, 40, 118), 0, 1)      # gemessen am wirklichen Abstand der Zelle, sonst gibt es Streifen
 				id[x - x0 + (z - z0) * 9 + (y - y0) * 81] = v.size(); v.append(o0 + h * V); n.append(no); c.append(Color(f.x, f.y, f.z, ao)); u.append(Vector2(gl / g, ar / g))
 				if x > x0 and y > y0 and z > z0: zelle.append(x - x0 + (z - z0) * 9 + (y - y0) * 81); maske.append(m); zelle.append(j)
 	if v.is_empty(): return null

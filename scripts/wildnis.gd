@@ -142,7 +142,7 @@ func _oeffne(q: Vector2i, t: Dictionary) -> void:
 		if fern_ > 1 and r.randf() < .6: m = Welt.knete(m, r.randi_range(5, 15))
 		if m > 21 and not g.entdeckt.has(m): break
 	if m < 5: m = Welt.GUMMI
-	g.lager[m] = g.lager.get(m, 0) + 900; g.mat = m; g.neu_entdeckt(m); g.hud.fund(m, "Schatz! 900 mal"); Sfx.play("sieg", -3); Sfx.play("schluessel", -4); g.brumm(80); g.au.erfolg("schatz", truhen_auf.size()); g.sich = 99
+	g.lager[m] = g.lager.get(m, 0) + 900; g.mat = m; g.neu_entdeckt(m); g.hud.fund(m, "Schatz! 900 mal"); Sfx.play("sieg", -3); Sfx.play("schluessel", -4); g.brumm(80); g.au.erfolg("schatz", truhen_auf.size()); g.nacht_.streu(o + Vector3(0, .8, 0), 6); g.sich = 99
 	for i in 44: g.funke(o + Vector3(0, .5, 0), Vector3(randf_range(-3, 3), randf_range(3, 8), randf_range(-3, 3)), m if i % 2 else Welt.LEUCHT, 1.4)
 
 func haus_fertig(x: Kiesel) -> void: haeuser[x.wild] = x.position; g.au.erfolg("nachbar", haeuser.size())
