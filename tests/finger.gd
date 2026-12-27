@@ -66,10 +66,14 @@ func knopf(n: String, dauer := .08) -> void:
 	await warte(dauer)
 	auf(1, p)
 	await warte(.12)
-func werkzeug(f: String) -> void:      # über die Kiste, wie ein Spieler
-	await knopf("kiste")
-	for i in 4: if f in Pult.KISTE[i][1]: await knopf("ks%d" % i)
-	await knopf("kw" + f)
+func gruppe(f: String) -> int:
+	for i in Former.WAFFEN.size(): if f in Former.WAFFEN[i][2]: return i
+	return -1
+func werkzeug(f: String, weg := true) -> void:      # wie ein Spieler: Gruppe antippen, Form antippen
+	if g.hud.pult.offen != gruppe(f): await knopf("fa%d" % gruppe(f))
+	await knopf("kw" + f if f != "moebel" else "km0")
+	g.hud.pult.offen = -1
+	if g.fo.fest and weg: await knopf("sau")
 func auf_schirm(p: Vector3) -> Vector2: return g.sp.cam.unproject_position(p)
 func griff(n: String) -> Vector2:
 	for e: Array in g.hd.griffe_da(): if e[0] == n: return e[1]
@@ -120,7 +124,7 @@ func _ready() -> void:
 	soll("Losgelassen steht er", g.stick == Vector2.ZERO)
 	# Halten saugt genau unter dem Finger
 	await hin(Vector3(0, 0, 4))
-	schau(boden(-3.5, 4.5) + Vector3(0, 1.0, 0))
+	schau(boden(-3.5, 4.5) + Vector3(0, .2, 0))
 	await warte(.2)
 	var z := boden(-3.0, 3.2)
 	var p := auf_schirm(z)
@@ -150,25 +154,64 @@ func _ready() -> void:
 			e.weg = 999.0
 			e.k = 0.0
 			g.de.setze(e)
-	await knopf("kiste")
-	soll("Kiste offen", g.stand == "kiste")
-	for i in 5:
-		await knopf("ks%d" % i)
-		await bild("kiste%d" % i)
-	await knopf("kt%d" % Welt.KERAMIK)
-	soll("Stoff gewählt, Kiste zu", g.mat == Welt.KERAMIK and g.stand == "spiel")
-	var alle := true
-	for i in 4: for f: String in Pult.KISTE[i][1]:
-		await knopf("kiste")
-		await knopf("ks%d" % i)
-		await knopf("kw" + f)
-		alle = alle and g.fo.form() == f and g.stand == "spiel" and f in g.hud.pult.gurt()
-	soll("Alle %d Funktionen sind über die Kiste erreichbar und landen im Gürtel" % Former.FUNK.size(), alle and Pult.KISTE.reduce(func(n: int, e: Array) -> int: return n + e[1].size(), 0) == Former.FUNK.size())
-	await knopf("gu0")
-	soll("Gürtel: erster Platz in der Hand", g.fo.form() == g.hud.pult.gurt()[0])
+	# Reihe unten: Gruppe antippen klappt auf, Form antippen stellt sie sofort hin
+	await hin(Vector3(1.5, 0, 4))
+	schau(Vector3(-6.5, 7.4, 4))
 	for x in g.leute:      # eine Kuppel rastet sonst auf einem Bewohner ein
 		x.heim = Vector2(20, -15)
 		x.position = Vector3(20, 8, -15)
+	await knopf("fa1")
+	soll("Gruppe Haus klappt auf", g.hud.pult.offen == 1 and g.hud._kn.has("kwhaus") and g.stand == "spiel")
+	await bild("auswahl1")
+	await knopf("kwhaus")
+	soll("Rundhaus antippen: es steht sofort da", g.fo.form() == "haus" and not g.fo.fest.is_empty())
+	await warte(.8)
+	await bild("live1")
+	var wo: Vector3 = g.fo.fest.get("a", Vector3.ZERO)
+	await knopf("kwzelt")
+	soll("Zelt antippen: wechselt am selben Platz", g.fo.form() == "zelt" and g.fo.fest.get("a", Vector3.ONE * 99).distance_to(wo) < .5)
+	await knopf("kwturm")
+	await warte(.3)
+	await bild("live2")
+	await knopf("fa3")
+	await knopf("kwbogenwand")
+	soll("Andere Gruppe: Bogenwand am selben Platz", g.fo.form() == "bogenwand" and g.fo.fest.has("b") and ((g.fo.fest.a + g.fo.fest.b) * .5).distance_to(wo) < 1.5)
+	await warte(.3)
+	await bild("live3")
+	var pa: Vector3 = g.fo.fest.a
+	await knopf("kwzinnen")
+	soll("Zinnenmauer übernimmt die Enden", g.fo.form() == "zinnen" and g.fo.fest.a.distance_to(pa) < .01)
+	await knopf("stoffe")
+	await bild("stoffe")
+	await knopf("kt%d" % Welt.KERAMIK)
+	soll("Stoff wechselt live, das Teil bleibt stehen", g.mat == Welt.KERAMIK and g.fo.form() == "zinnen" and not g.fo.fest.is_empty())
+	await knopf("masse")
+	await bild("masse")
+	soll("Maße klappen auf", g.hud._kn.has("fe+h"))
+	await knopf("masse")
+	soll("Noch mal antippen klappt zu", g.hud.pult.offen == -1)
+	await knopf("sau")
+	# In einem Zug: Finger auf die Gruppe, hochschieben, loslassen
+	await knopf("fa6")
+	await bild("moebel")
+	await knopf("fa6")
+	var fw: Vector2 = (g.hud._kn.fa4 as Rect2).get_center()
+	ab(1, fw)
+	await warte(.1)
+	var tr: Vector2 = (g.hud._kn.get("kwtreppe", Rect2()) as Rect2).get_center()
+	await zieh(1, fw, tr, .2)
+	auf(1, tr)
+	await warte(.1)
+	soll("Hochschieben und loslassen: Treppe steht da", g.fo.form() == "treppe" and not g.fo.fest.is_empty())
+	await bild("treppe")
+	await knopf("sau")
+	var alle := []
+	for i in Former.WAFFEN.size(): for f: String in Former.WAFFEN[i][2]:
+		if f == "stempel": continue      # erscheint erst nach dem ersten Kopieren
+		await werkzeug(f)
+		if g.fo.form() != f: alle.append(f)
+	soll("Alle Funktionen mit zweimal Tippen erreichbar %s" % [alle], alle.is_empty())
+	g.mat = Welt.KERAMIK
 	# Antippen stellt eine Kuppel hin
 	await werkzeug("kuppel_tuer")
 	await hin(Vector3(1.5, 0, 4))
@@ -213,12 +256,35 @@ func _ready() -> void:
 	await warte(.1)
 	soll("Zwei Finger: größer (%.1f auf %.1f m)" % [gr, g.fo.fest.r], g.fo.fest.r > gr * 1.3)
 	soll("Zwei Finger: gedreht (%.0f Grad)" % rad_to_deg(wrapf(g.fo.fest.d - dr, -PI, PI)), absf(wrapf(g.fo.fest.d - dr, -PI, PI)) > .4)
+	# Griffe: breiter, höher, drehen mit einem Finger
+	soll("Griffe für Breite, Höhe und Drehen: %s" % [g.hd.griffe_da().map(func(e: Array) -> String: return e[0])], griff("g").x > 0 and griff("h").x > 0 and griff("d").x > 0)
+	var gg := griff("g")
+	var r1: float = g.fo.fest.r
+	ab(1, gg)
+	await zieh(1, gg, gg + Vector2(-40, 0), .25)
+	auf(1)
+	await warte(.1)
+	soll("Griff rechts: schmaler (%.1f auf %.1f)" % [r1, g.fo.fest.r], g.fo.fest.r < r1 - .3)
+	gg = griff("h")
+	r1 = g.fo.fest.h
+	ab(1, gg)
+	await zieh(1, gg, gg + Vector2(0, 24), .25)
+	auf(1)
+	await warte(.1)
+	soll("Griff oben: niedriger (%.1f auf %.1f)" % [r1, g.fo.fest.h], g.fo.fest.h < r1 - .05)
+	gg = griff("d")
+	r1 = g.fo.fest.d
+	await tipp(gg)
+	soll("Griff links antippen: dreht um 45 Grad (%.0f)" % rad_to_deg(wrapf(g.fo.fest.d - r1, -PI, PI)), absf(absf(wrapf(g.fo.fest.d - r1, -PI, PI)) - PI / 4) < .02)
+	await knopf("masse")
 	var h0: float = g.fo.fest.h
 	await knopf("fe+h")
 	soll("Plus bei Höhe wirkt", g.fo.fest.h > h0)
 	h0 = g.fo.fest.h
 	await knopf("fe-h", .9)
 	soll("Gedrückt halten wiederholt (%.1f auf %.1f)" % [h0, g.fo.fest.h], g.fo.fest.h < h0 - .25)
+	await knopf("masse")
+	g.fo.stell("h", 4)
 	# danebenschauen verschiebt nicht
 	var alt: Vector3 = g.fo.fest.a
 	ab(1, Vector2(s.x * .84, s.y * .2))
@@ -239,7 +305,7 @@ func _ready() -> void:
 	schau(Vector3(-6, 6.6, 10.5))
 	await warte(.3)
 	await tipp(auf_schirm(boden(-5.5, 10)))
-	soll("Wand steht mit drei Griffen", g.fo.fest.has("b") and g.hd.griffe_da().size() == 3)
+	soll("Wand steht mit vier Griffen", g.fo.fest.has("b") and g.hd.griffe_da().size() == 4)
 	await bild("wand")
 	var ga := griff("b")
 	var fa: Vector3 = g.fo.fest.a
@@ -279,6 +345,7 @@ func _ready() -> void:
 	await tipp(s / 2)
 	await warte(1.2)
 	soll("Antippen nimmt das Bauwerk auf: " + g.hud._sag, not g.fo.last.is_empty())
+	soll("Aufgenommen steht es gleich zum Schieben da", not g.fo.fest.is_empty())
 	schau(Vector3(-4, 6.4, -3))
 	await warte(.2)
 	await tipp(s / 2)
@@ -287,6 +354,16 @@ func _ready() -> void:
 	await knopf("spr")
 	await fertig()
 	soll("Abgesetzt", g.fo.last.is_empty())
+	await werkzeug("kopieren")
+	schau(g.fo._halt_.get("a", alt) + Vector3(0, 1.0, 0))
+	await warte(.4)
+	await tipp(s / 2)
+	await warte(1.4)
+	soll("Kopieren: die Kopie steht gleich zum Hinstellen da (%s)" % g.hud._sag, g.fo.form() == "stempel" and not g.fo.fest.is_empty())
+	await warte(1.0)
+	soll("Der Blick schwenkt zur Kopie", g.fo.fest.is_empty() or g.sp.blick().dot((g.fo.fest.a - g.sp.auge()).normalized()) > .6)
+	await bild("kopie")
+	if g.fo.fest: await knopf("sau")
 	# Bauen-Knopf halten und ziehen
 	await werkzeug("ring")
 	await hin(Vector3(-2, 0, -4))
@@ -310,7 +387,7 @@ func _ready() -> void:
 	var k1 := g.nacht_.setze(0, boden(-5, 7))
 	await warte(.3)
 	var le := k1.leben
-	ab(1, auf_schirm(k1.mitte()) + Vector2(30, 20))
+	ab(1, auf_schirm(k1.mitte()) + Vector2(30, -20))
 	await warte(.8)
 	await bild("kante")
 	soll("Finger neben die Kante gelegt trifft trotzdem", not is_instance_valid(k1) or k1.leben < le)

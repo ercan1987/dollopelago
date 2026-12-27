@@ -27,7 +27,7 @@ var t := 0.0
 var lager := {}                   # Material -> Menge
 var taschen := {"pilz": 0, "saft": 0, "glut": 0, "honig": 0, "watte": 0}
 var mat := Welt.LEHM
-var form := 0                     # Aufsatz der Pistole, die Funktion darin steht in fo.wahl
+var form := 0                     # Gruppe der Werkzeuge, die Funktion darin steht in fo.wahl
 var formen_frei := 1
 var entdeckt := {}
 var wahl: Array[String] = []
@@ -171,7 +171,7 @@ func _los_hand() -> void:
 	sp.selbst = hand() and einst.get("selbst", true); if not hand(): return
 	sp.klein = .8; sp.geraet.scale = Vector3.ONE * .8
 	fo.fein = einst.get("stellen", true)
-	if stand == "spiel" and not einst.get("lern", false) and (not "--test" in OS.get_cmdline_user_args() or "--lern" in OS.get_cmdline_user_args()): stand = "lern"
+	if stand == "spiel" and int(einst.get("lern", 0)) < 2 and (not "--test" in OS.get_cmdline_user_args() or "--lern" in OS.get_cmdline_user_args()): stand = "lern"
 func los() -> void: stand = "spiel"; sp.cam.make_current(); au.rita.redet = 3; Sfx.song("insel" if einst.musik else ""); Sfx.loop("meer", true, -24); hud.neu_t = 0; _los_hand(); if not hand(): Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 func neu() -> void:
 	for n in ["insel.dat", "insel.cfg", "insel2.dat", "insel2.cfg", "welt.dat"]: DirAccess.remove_absolute("user://" + n)
@@ -206,7 +206,7 @@ func _sichere() -> void:
 	for x in leute: if x.wild == null: L.append([x.name_, x.position, x.hat_haus])
 	for m: Dictionary in de.moebel: D.append([m.art, m.m, m.p, m.d])
 	for e: Dictionary in de.dinge: if e.art == "baum" and e.weg > 0: W.append(e.p)
-	for a: Array in [["lager", lager], ["taschen", taschen], ["mat", mat], ["form", form], ["frei", formen_frei], ["entdeckt", entdeckt], ["auftrag", auftrag], ["pos", sp.position], ["dreh", sp.dreh], ["leute", L], ["licht", licht_p], ["nacht", nacht_soll], ["gebaut", gebaut], ["moebel", D], ["erfolge", au.stand], ["ord", 1], ["wege", au.wege], ["blasen", de.geplatzt], ["vorlagen", vorlagen.map(_pack)], ["besucht", au.besucht], ["eigene", eigene.map(func(f: Fahrzeug) -> Array: return [_pack(f.bau), f.position, f.gier])], ["rennen", [rennen.best, rennen.siege]], ["wagen", au.stoffe], ["gegraben", gegraben], ["einst", einst], ["wild", wild.sichern()], ["nacht_", nacht_.sichern()], ["enden", fo.enden], ["wahl", fo.wahl], ["waffen", 1], ["mass", fo.mass], ["fein", fo.fein], ["mischer", [de.mischer.position, de.mischer.gier]], ["kahn", [de.kahn.position, de.kahn.gier]], ["baeume", W]]: c.set_value("s", a[0], a[1])
+	for a: Array in [["lager", lager], ["taschen", taschen], ["mat", mat], ["form", form], ["frei", formen_frei], ["entdeckt", entdeckt], ["auftrag", auftrag], ["pos", sp.position], ["dreh", sp.dreh], ["leute", L], ["licht", licht_p], ["nacht", nacht_soll], ["gebaut", gebaut], ["moebel", D], ["erfolge", au.stand], ["ord", 1], ["wege", au.wege], ["blasen", de.geplatzt], ["vorlagen", vorlagen.map(_pack)], ["besucht", au.besucht], ["eigene", eigene.map(func(f: Fahrzeug) -> Array: return [_pack(f.bau), f.position, f.gier])], ["rennen", [rennen.best, rennen.siege]], ["wagen", au.stoffe], ["gegraben", gegraben], ["einst", einst], ["wild", wild.sichern()], ["nacht_", nacht_.sichern()], ["enden", fo.enden], ["wahl", fo.wahl], ["waffen", 2], ["mass", fo.mass], ["fein", fo.fein], ["mischer", [de.mischer.position, de.mischer.gier]], ["kahn", [de.kahn.position, de.kahn.gier]], ["baeume", W]]: c.set_value("s", a[0], a[1])
 	c.save("user://insel2.cfg")
 func _pack(v: Dictionary) -> Dictionary: var o := v.duplicate(); o.erase("netz"); o.s = v.s.compress(FileAccess.COMPRESSION_ZSTD); o.m = v.m.compress(FileAccess.COMPRESSION_ZSTD); o.l = v.s.size(); return o
 func _aus(v: Dictionary) -> Dictionary: v.s = v.s.decompress(v.l, FileAccess.COMPRESSION_ZSTD); v.m = v.m.decompress(v.l, FileAccess.COMPRESSION_ZSTD); return v
@@ -231,8 +231,9 @@ func _lade() -> void:
 	if c.get_value("s", "ord", 0) == 0: auftrag = {9: 11, 10: 11, 12: 13}.get(auftrag, auftrag); if auftrag > 12: formen_frei = maxi(formen_frei, 6)      # Reihenfolge seit dem 25.12.2026 neu
 	wild.laden(c.get_value("s", "wild", {})); au.wege = c.get_value("s", "wege", {}); de.geplatzt = c.get_value("s", "blasen", 0)
 	fo.enden.assign(c.get_value("s", "enden", []))
-	if c.get_value("s", "waffen", 0) == 1: fo.wahl = c.get_value("s", "wahl", {}); fo.mass = c.get_value("s", "mass", {}); fo.fein = c.get_value("s", "fein", false)
-	else: form = 0      # vor dem 26.12.2026 gab es zehn einzelne Formen statt der Aufsätze
+	var wa: int = c.get_value("s", "waffen", 0); if wa >= 1: fo.mass = c.get_value("s", "mass", {}); fo.fein = c.get_value("s", "fein", false)
+	if wa == 2: fo.wahl = c.get_value("s", "wahl", {})
+	else: form = 0      # vor dem 27.12.2026 waren die Werkzeuge anders sortiert
 	for v: Dictionary in c.get_value("s", "vorlagen", []): vorlagen.append(_aus(v))
 	for e: Array in c.get_value("s", "eigene", []): flitzer_neu(_aus(e[0]), e[1], e[2])
 	var re: Array = c.get_value("s", "rennen", [{}, 0]); rennen.best = re[0]; rennen.siege = re[1]; au.stoffe = c.get_value("s", "wagen", {})
@@ -313,7 +314,7 @@ func _pistole(dt: float) -> void:
 	var a := sp.auge(); var r := hd.strahl(sp.blick()); ziel = w.strahl(a, r, 14.0 if hd.zeig == null else 18.0)
 	if ziel != null and nacht_.davor(a, r, a.distance_to(ziel)): ziel = nacht_.ort if hd.zeig != null and fo.form() in ["ring", "kuppel", "kuppel_tuer"] else null      # angetippt heißt gemeint
 	_biss -= dt; var mu := sp.muendung.global_position
-	sp.aufsatz(form if viele() else 0, spruehen, dt)
+	sp.aufsatz(fo.kopf() if viele() else 0, spruehen, dt)
 	if saugen and (fo.fest or fo.last): saugen = false; fo.verwirf()
 	Sfx.loop("saug", saugen, -13); Sfx.loop("spruehen", spruehen and lager.get(mat, 0) > 0 and fo.art() == Former.MALEN, -13); Sfx.loop("kneten", spruehen and fo.art() == Former.PINSEL and fo.ok, -14)
 	(sp.kugel.material_override as ShaderMaterial).set_shader_parameter("farbe", Color(Welt.FARBE[mat])); sp.kugel.scale = sp.kugel.scale.lerp(Vector3.ONE * (.62 + .36 * minf(1, lager.get(mat, 0) / 400.0)), minf(1, dt * 6))
@@ -356,6 +357,7 @@ func _kopiere(mitte: Vector3, rad: float, ding: Variant = null) -> void:
 	if v == null: hud.sage("Hier steht nichts Gebautes"); Sfx.play("nein", -6); return
 	vorlagen.append(v); if vorlagen.size() > 8: vorlagen.pop_front()
 	vorlage_i = vorlagen.size(); fo.waehle("stempel"); Sfx.play("auftrag", -4); hud.sage("Kopiert! Jetzt woanders hinstellen"); brumm(30)
+	if hand(): var se: Vector3 = sp.cam.global_basis.x * (v.g * Welt.V + .8); hd.stell_hin({"a": Vector3(mitte.x + se.x, fo._grund(mitte.x + se.x, mitte.z + se.z, mitte.y), mitte.z + se.z)}); hd.schwenk = mitte + se      # die Kopie steht gleich daneben
 	for i in 20: funke(mitte + Vector3(randf_range(-2, 2), randf_range(0, 3), randf_range(-2, 2)), Vector3(0, 2, 0), Welt.LEUCHT, .8)
 func _viertel() -> int: return posmod(roundi(sp.dreh / (PI / 2)), 4)
 func _stempel(p: Vector3, viertel := _viertel()) -> void:
@@ -403,7 +405,7 @@ func _stelle(art: String, m: int, p: Vector3, d: float) -> void:
 var _mmat := {}
 ## Die Pfeile neben der Beschriftung: nächstes Möbel, nächste Kopie, sonst die Größe
 func moebel_wechsel(d := 1) -> void:
-	Sfx.play("klick"); fo._key = ""
+	Sfx.play("klick"); fo._key = ""; hud.funk_t = 0.0
 	match fo.form():
 		"stempel": vorlage_i = wrapi(vorlage_i - 1 + d, 0, maxi(1, vorlagen.size())) + 1
 		"moebel": moebel_i = wrapi(moebel_i + d, 0, Moebel.ARTEN.size())
@@ -639,18 +641,21 @@ func _lampen() -> void:
 
 # ---------- Eingabe ----------
 func _notification(n: int) -> void: if n == NOTIFICATION_APPLICATION_FOCUS_OUT: hd.los()
-## Aufsätze der Pistole. Noch mal dieselbe Taste nimmt die nächste Funktion
+## Sieben Gruppen. Noch mal dieselbe Taste nimmt die nächste Form darin. Steht gerade ein Stück zur Einstellung, wechselt es live
 func form_da(i: int) -> bool: return ALLES_FREI or werk or i < formen_frei
 func viele() -> bool: return form_da(1)
 func form_wahl(i: int) -> void:
 	if not form_da(i): return
-	if form == i: funk_wahl(1, true); return
-	_ablegen(); fo.aus(); form = i; fo.dreh = 0.0; _gewaehlt()
-func funk_wahl(d: int, weiter := false) -> void:
-	if fo.arten().size() < 2 or not weiter and d == fo.wahl.get(form, 0): _gewaehlt(); return
-	_ablegen(); if weiter: fo.wechsel(d)
-	else: fo.aus(); fo.wahl[form] = d; fo.dreh = 0.0
-	_gewaehlt()
+	if form == i: variante(1); return
+	hol(fo.funk_in(i)); _gewaehlt()
+## Nächste Form in der Gruppe, beim Möbel das nächste Möbelstück
+func variante(d: int) -> void:
+	hud._sag_t = minf(hud._sag_t, .15); if fo.form() == "moebel": moebel_wechsel(d); return
+	var L := fo.arten(); hol(L[wrapi(L.find(fo.form()) + d, 0, L.size())]); Sfx.play("klick", -4)
+## Wechselt das Werkzeug. Was gerade zur Einstellung steht, wird gegen das neue Teil getauscht
+func hol(id: String, neu := false) -> bool:
+	var alt := fo.fest; var af := fo.form(); werkzeug(id)
+	return hd.stell_hin(alt, af) if alt or neu else false
 func _ablegen() -> void: if fo.last: fo.verwirf()
 func _gewaehlt() -> void: Sfx.play("klick"); hud.funk_t = 0.0; hud.sage("%s: %s" % [fo.name_(), fo.info_()])
 ## Nimmt ein bestimmtes Werkzeug in die Hand
@@ -671,9 +676,12 @@ func buch_auf() -> void: stand = "buch"; hd.los(); Input.mouse_mode = Input.MOUS
 func buch_zu() -> void:
 	stand = "spiel"; Sfx.play("klick")
 	if not hand(): Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+## Am Rechner: alle Werkzeuge und Stoffe auf einen Blick, mit freier Maus
+func wahl_auf() -> void: stand = "kiste"; hd.los(); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; Sfx.play("tuer", -6)
+func wahl_zu() -> void: buch_zu()
 func mat_wahl(d: int) -> void:
 	var L := vorrat(); if L.is_empty(): return
-	mat = L[wrapi(L.find(mat) + d, 0, L.size())]; Sfx.play("klick", -6)
+	mat = L[wrapi(L.find(mat) + d, 0, L.size())]; hud.stoff_t = 0.0; fo._key = ""; Sfx.play("klick", -6)
 func vorrat() -> Array: var L := lager.keys().filter(func(m: int) -> bool: return lager[m] > 0 or m == mat); L.sort(); return L
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventScreenTouch:
@@ -698,9 +706,11 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventKey and e.pressed and not e.echo:
 		match e.physical_keycode:
 			KEY_SPACE: hopp()
-			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9: if stand == "spiel": form_wahl(e.physical_keycode - KEY_1)
-			KEY_0: if stand == "spiel": form_wahl(9)
-			KEY_Q: if stand == "spiel": funk_wahl(-1 if e.shift_pressed else 1, true)
+			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7: if stand == "spiel": form_wahl(e.physical_keycode - KEY_1)
+			KEY_Q:
+				if stand == "spiel": wahl_auf()
+				elif stand == "kiste": wahl_zu()
+			KEY_T: if stand == "spiel": mat_wahl(-1 if e.shift_pressed else 1)
 			KEY_C: if stand == "spiel": fein()
 			KEY_X: if stand == "spiel": moebel_wechsel(-1 if e.shift_pressed else 1)
 			KEY_E:
@@ -708,15 +718,17 @@ func _unhandled_input(e: InputEvent) -> void:
 				elif _nah: mische_auf()
 			KEY_ESCAPE, KEY_TAB:
 				if stand == "misch": mische_zu()
+				elif stand == "kiste": wahl_zu()
 				elif stand == "buch": buch_zu()
 				elif stand == "spiel": buch_auf()
 			KEY_F: if stand == "spiel": steig()
 			KEY_Z, KEY_Y: if stand == "spiel": zurueck()
 			KEY_M: Sfx.toggle()
-## Mausrad: sonst der Stoff, beim Drücken und im Feinbau die Maße, mit Umschalt immer die Größe
+## Mausrad: die nächste Form, beim Drücken und im Feinbau die Maße, mit Umschalt immer die Größe
 func _rad(d: int, um: bool) -> void:
-	var L := fo.regler().filter(func(k: String) -> bool: return k in ["l", "r", "h", "w"]); if L.is_empty(): if fo.fest: fo.stell("d", d); return
-	if L.is_empty() or not (fo.fest or fo.start != null or um): mat_wahl(-d); return
+	var L := fo.regler().filter(func(k: String) -> bool: return k in ["l", "r", "h", "w"])
+	if L.is_empty() and fo.fest: fo.stell("d", d); return
+	if L.is_empty() or not (fo.fest or fo.start != null or um): variante(-d); return
 	if fo.fest: fo.stell(L[1] if um and L.size() > 1 else L[0], d)
 	elif fo.start != null: fo.stell("h" if "h" in L and not fo.form() in Former.HOCHZIEH else "r" if "r" in L else L[-1], d)
 	else: fo.stell("r" if "r" in L else L[-1], d)

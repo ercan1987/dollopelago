@@ -80,10 +80,13 @@ func _ueberblick(dt: float) -> void:
 	if _hoch < .004: return
 	var o := Vector3(0, 2.5, 2.1); var b := Basis(Vector3.UP, dreh); var a := position + Vector3(0, cam.position.y, 0); var k := 0.0      # nur so weit, wie Platz ist
 	for i in 6:
-		if w.abstand(a + b * o * (i + 1) / 6.0) < .4: break
+		var q := a + b * o * (i + 1) / 6.0; if w.abstand(q) < .4 or stoer.any(func(e: Vector3) -> bool: return e.distance_to(q) < 2.9): break
 		k = (i + 1) / 6.0
-	_frei = lerpf(_frei, k, 1 - exp(-dt * 8)); cam.position += Basis.IDENTITY * o * _frei * _hoch; cam.rotation.x = maxf(-1.45, neig - .34 * _frei * _hoch)
+	_frei = lerpf(_frei, k, 1 - exp(-dt * 8)); cam.position += Basis.IDENTITY * o * _frei * _hoch; _tief = lerpf(_tief, tiefer, 1 - exp(-dt * 7)); cam.rotation.x = maxf(-1.45, neig - (.34 * _frei + .24 * _tief) * _hoch)
 var _frei := 1.0
+var stoer: Array = []              # Fahrzeuge in der Nähe, in die die Kamera nicht hineinsteigen soll
+var tiefer := 0.0                 # Auswahl offen: Kamera schaut tiefer, damit das Stück darüber zu sehen ist
+var _tief := 0.0
 func blick() -> Vector3: return -cam.global_basis.z
 func auge() -> Vector3: return cam.global_position
 func schaue(d: Vector2) -> void: dreh = wrapf(dreh - d.x, -PI, PI); neig = clampf(neig - d.y, -1.5, 1.45)

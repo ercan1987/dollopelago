@@ -28,7 +28,7 @@ const REDEN := {"Rita": ["Ecken? Kenn ich nicht mehr.", "Früher war hier alles 
 
 func text() -> Dictionary:
 	if g.besuch != "": return _t("Rita", "Zu Besuch bei %s!" % g.besuch, "Schau dich um und bau ruhig mit. Deine eigene Insel bleibt, wie sie ist", -1.0)
-	if Spiel.werk: return _t("Rita", ("%s: %s" % [g.fo.waffe()[1], g.fo.name_()]) if not g.hand() else g.fo.name_(), g.fo.info_() + ". Stoff ohne Ende, nichts wird gespeichert", -1.0)
+	if Spiel.werk: return _t("Rita", g.fo.name_(), g.fo.info_() + ". Stoff ohne Ende, nichts wird gespeichert", -1.0)
 	var na := g.nacht_.text(); if na: return na
 	var fr := _fremder(); if fr: return _wunsch_von(fr)
 	var h := g.hand(); var spr := "Sprühen" if h else "links"
@@ -39,23 +39,23 @@ func text() -> Dictionary:
 		20: return _t("Rita", "Kipp Lehm und Blubberbeeren rein. Das wird lustig!" if not g.entdeckt.has(Welt.GUMMI) else "Gummi! Sprüh einen Klecks und spring drauf!", ("Tipp auf Mischen" if h else "Drück E am Mischer") if not g.entdeckt.has(Welt.GUMMI) else "Je tiefer du fällst, desto höher fliegst du", -1.0, null if g.entdeckt.has(Welt.GUMMI) else g.de.mischer.position + Vector3(0, 3.4, 0))
 		23: return _t("Rita", "Iih, eine Kante! Die macht alles eckig!", "Leg den Finger auf den Würfel, bis er rund ist" if h else "Ziel auf den Würfel und halt die rechte Maustaste, bis er rund ist", -1.0, g.nacht_.kanten[0].mitte() + Vector3(0, 1, 0) if g.nacht_.kanten.size() else null)
 		24: return _t("Rita", "Murmeln! Die liebt der Urklecks. Bring sie ihm!", "Lauf zu ihm hin. Je größer er wird, desto mehr passt in deinen Tank", -1.0, g.nacht_.ort + Vector3(0, 3.4, 0))
-		25: return _t("Rita", "Heute Nacht kommen mehr Kanten. Schütz den Urklecks!", ("Tipp zwischen den roten Pfeil und den Urklecks, zieh die Mauer zurecht, dann Fertig. Noch %d Sekunden" if h else "Mauerwerfer: drücken, ziehen, loslassen. Stell sie zwischen den roten Pfeil und den Urklecks. Noch %d Sekunden") % int(maxf(0, g.nacht_.bis())), -1.0, g.nacht_.ort + Vector3(0, 3.4, 0))
+		25: return _t("Rita", "Heute Nacht kommen mehr Kanten. Schütz den Urklecks!", ("Tipp zwischen den roten Pfeil und den Urklecks, zieh die Mauer zurecht, dann Fertig. Noch %d Sekunden" if h else "Wand: drücken, ziehen, loslassen. Stell sie zwischen den roten Pfeil und den Urklecks. Noch %d Sekunden") % int(maxf(0, g.nacht_.bis())), -1.0, g.nacht_.ort + Vector3(0, 3.4, 0))
 		26: return _t("Rita", "Bring dem Urklecks die Murmeln, dann wächst er!", "Noch %d Murmeln, dann ist er Stufe 2" % (g.nacht_.braucht() - g.nacht_.satt), float(g.nacht_.satt) / maxf(1, g.nacht_.braucht()), g.nacht_.ort + Vector3(0, 3.4, 0))
-		3: return _t("Rita", "Ich hab kein Dach! Bau eine Kuppel um mich.", "Tipp auf Rita, dann auf Fertig. Zwei Finger ziehen sie größer" if h else "Kuppelkanone: Ziel auf Rita und klick links. Ziehen macht sie größer", -1.0, _k(rita))
-		4: return _t("Rita", "Hilfe, ich komm nicht mehr raus!", "Tipp unten auf die Kuppel, dann auf Fertig" if h else "Schneider, Tür: Ziel unten auf die Kuppel und klick links", -1.0, _k(rita))
+		3: return _t("Rita", "Ich hab kein Dach! Bau eine Kuppel um mich.", "Tipp auf Rita, dann auf Fertig. Zwei Finger ziehen sie größer" if h else "Ziel auf Rita und klick links. Ziehen macht die Kuppel größer", -1.0, _k(rita))
+		4: return _t("Rita", "Hilfe, ich komm nicht mehr raus!", "Tipp unten auf die Kuppel, dann auf Fertig" if h else "Tür: Ziel unten auf die Kuppel und klick links", -1.0, _k(rita))
 		5: return _t("Rita", "Huch, dunkel. Mach mir Licht!", "Leuchtpilz und Stein mischen, dann bei Rita sprühen", minf(1, g.menge(rita.position, 6.0, Welt.LEUCHT) / 60.0), _k(rita))
-		6: return _t("Ole", "He! Hier drüben! Komm trocken zu mir rüber!", "Tipp vom Ufer aus auf Oles Insel, dann auf Fertig. Oder fahr einfach: der Mischer schwimmt" if h else "Brückenschläger: am Ufer hinüberzielen, du siehst sie vorher, dann klicken. Oder fahr einfach: der Mischer schwimmt", -1.0, _k(ole))
+		6: return _t("Ole", "He! Hier drüben! Komm trocken zu mir rüber!", "Tipp vom Ufer aus auf Oles Insel, dann auf Fertig. Oder fahr einfach: der Mischer schwimmt" if h else "Brücke: am Ufer hinüberzielen, du siehst sie vorher, dann klicken. Oder fahr einfach: der Mischer schwimmt", -1.0, _k(ole))
 		7: return _t("Ole", "Hol die Antenne vom Pilzfelsen, dann funk ich ein Boot.", "Hoch federn, einen Turm bauen, dranhängen: deine Sache", -1.0, g.de.antenne.position + Vector3(0, 1.5, 0))
 		8: return _t("Ole", "Boot ist unterwegs! Schau aufs Meer.", "Neue Nachbarn kommen", -1.0, g.de.boot.position + Vector3(0, 3, 0))
 		9: return _t("Rita", "Siehst du den Laster? Der Schlüssel ist verbuddelt!", "Saug ihn beim Pfeil aus dem Boden", -1.0, g.de.schluessel.position + Vector3(0, 1.6, 0))
 		10: return _t("Rita", "Los, fahr alle Blasen platt!" if g.sp.faehrt else "Steig ein! Wir fahren Blasen platt.", "Hopsen darf er auch, und schwimmen" if g.sp.faehrt else "Geh zum Mischer und %s" % ("tipp auf Einsteigen" if h else "drück F"), g.de.geplatzt / 5.0, _naechste_blase() if g.sp.faehrt else g.de.mischer.position + Vector3(0, 3.4, 0))
 		11: return _wunsch()
-		21: return _t("Kiri", "Dein Laster ist lahm. Bau dir was Eigenes!" if not g.w.fertig() or g.eigene.is_empty() else "Einsteigen und ausprobieren!", ("Sprüh ein kleines Ding, egal was. Dann Kiste, Dinge, Räder und das Ding antippen" if h else "Sprüh ein kleines Ding, egal was. Dann Greifer, Räder: draufzielen und klicken") if g.eigene.is_empty() else "Jeder Stoff fährt sich anders: Gummi hüpft, Wolke gleitet, Seife rutscht", -1.0, null if g.eigene.is_empty() else g.eigene[-1].position + Vector3(0, 3, 0))
-		22: var T := g.rennen.tore(); return _t("Kiri", "Wetten, ich bin schneller? Fahr durch alle Ringe!", "Durchs erste Tor startet die Uhr. Eigene Tore gibt es beim Einrichter", g.rennen.i / float(maxi(1, T.size())) if g.rennen.an else -1.0, T[0].p + Vector3(0, 3.6, 0) if T and not g.rennen.an else null)
-		12: return _t(_wer_hat().name_, "So schön hier! Nur so leer. Stell mir zwei Möbel rein.", "Kiste, Dinge, Möbel. Die Pfeile wechseln das Möbelstück" if h else "Einrichter (Taste 0): X wechselt das Möbelstück", minf(1, _moebel(_wer_hat().position) / 2.0), _k(_wer_hat()))
+		21: return _t("Kiri", "Dein Laster ist lahm. Bau dir was Eigenes!" if not g.w.fertig() or g.eigene.is_empty() else "Einsteigen und ausprobieren!", ("Bau ein kleines Ding, egal was. Dann unten Ändern, Räder und das Ding antippen" if h else "Bau ein kleines Ding, egal was. Dann Taste 6, Räder: draufzielen und klicken") if g.eigene.is_empty() else "Jeder Stoff fährt sich anders: Gummi hüpft, Wolke gleitet, Seife rutscht", -1.0, null if g.eigene.is_empty() else g.eigene[-1].position + Vector3(0, 3, 0))
+		22: var T := g.rennen.tore(); return _t("Kiri", "Wetten, ich bin schneller? Fahr durch alle Ringe!", "Durchs erste Tor startet die Uhr. Eigene Tore gibt es bei den Möbeln", g.rennen.i / float(maxi(1, T.size())) if g.rennen.an else -1.0, T[0].p + Vector3(0, 3.6, 0) if T and not g.rennen.an else null)
+		12: return _t(_wer_hat().name_, "So schön hier! Nur so leer. Stell mir zwei Möbel rein.", "Unten auf Möbel tippen und eins aussuchen" if h else "Taste 7: Möbel, das Mausrad wechselt", minf(1, _moebel(_wer_hat().position) / 2.0), _k(_wer_hat()))
 		13: return _t("Ole", "SOS von der Vulkaninsel! Nimm meinen Kahn.", "Der Kahn liegt an Oles Insel. Einsteigen und losfahren", -1.0, _k(asch) if g.sp.faehrt == g.de.kahn or besucht.has(1) else g.de.kahn.position + Vector3(0, 2, 0))
 		14: return _t("Frau Asch", "Der Vulkan leckt! Stopf das Loch, schnell!", "Nur Keramik hält der Hitze stand: Lehm und Glutstein. Glut wächst hier überall", minf(1, g.menge(g.de.leck, 1.6, Welt.KERAMIK) / 32.0), g.de.leck + Vector3(0, 1.5, 0))
-		15: return _t("Bruno", "Ich seh vor lauter Pilzen nichts. Bau mir einen Turm!", "Bruno wohnt auf der Pilzinsel. %s, mindestens 6 m" % ("Turm: Platz antippen und mit zwei Fingern höher ziehen" if h else "Turmbauer: drücken und nach oben schauen"), minf(1, _turm(bruno.position) / 6.0), _k(bruno))
+		15: return _t("Bruno", "Ich seh vor lauter Pilzen nichts. Bau mir einen Turm!", "Bruno wohnt auf der Pilzinsel. %s, mindestens 6 m" % ("Unten Haus, Turm antippen und am Griff höher ziehen" if h else "Taste 2, Turm: drücken und nach oben schauen"), minf(1, _turm(bruno.position) / 6.0), _k(bruno))
 		16: return _t("Nuri", "Hallooo! Hier oben! Besucht mich mal jemand?", "Türme, Gummi, Kletterhonig (Honig, Lehm), Wolkenwatte (Watte, Beere): alles erlaubt", -1.0, _k(nuri))
 		17: return _t("Nuri", "Sprüh mir einen Regenbogen, dann finden alle zum Fest!", "Regenbogen: Wolkenwatte vom Schaf und Leuchtpilz mischen", minf(1, g.menge(nuri.position, 7.0, Welt.REGEN) / 60.0), _k(nuri))
 		18: return _t("Rita", "Das große Fest! Alle warten auf dich!", "Komm zu Rita auf die Hauptinsel", -1.0, _k(rita))
@@ -100,9 +100,9 @@ func _wunsch_von(o: Kiesel) -> Dictionary:
 	if Welt.gemischt(o.wunsch.m): rez[o.wunsch.m] = " und ".join(Welt.TEILE[o.wunsch.m].map(func(x: int) -> String: return Welt.NAME[x]))
 	elif not rez.has(o.wunsch.m): for z: String in Spiel.REZEPT: if Spiel.REZEPT[z] == o.wunsch.m: rez[o.wunsch.m] = " und ".join(Array(z.split("+")).map(func(q: String) -> String: return Spiel.ZUTAT.filter(func(e: Array) -> bool: return e[0] == q)[0][1]))
 	var h := g.haus(o.position); var da := g.menge(o.position, 5.5, o.wunsch.m)
-	if h.dach and h.zu >= 48: return _t(o.name_, "Fast! Aber wie komme ich hier raus?", "Schneider: noch eine Tür hinein", .7, _k(o))
+	if h.dach and h.zu >= 48: return _t(o.name_, "Fast! Aber wie komme ich hier raus?", "Ändern, Tür: noch eine hinein", .7, _k(o))
 	if h.gut and da < 50: return _t(o.name_, "Schönes Haus! Jetzt noch mehr %s, bitte." % Welt.NAME[o.wunsch.m], "%s: %s mischen und aufs Haus sprühen" % [Welt.NAME[o.wunsch.m], rez.get(o.wunsch.m, "")], .5 + da / 100.0, _k(o))
-	return _t(o.name_, o.wunsch.t, ("Kuppel mit Tür, dazu %s (%s)" + (". Mischen geht überall mit einem Mischtopf (Einrichter)" if o.wild != null and not g._nah and g.lager.get(o.wunsch.m, 0) < 200 else ". Oder stell eine Kopie von Ritas Haus daraus hin: Greifer, Kopieren" if g.vorlagen.is_empty() else "")) % [Welt.NAME[o.wunsch.m], rez.get(o.wunsch.m, "")], minf(1, g.menge(o.position, 5.5, o.wunsch.m) / 50.0) * .5 + (.5 if g.haus(o.position).gut else 0.0), _k(o))
+	return _t(o.name_, o.wunsch.t, ("Ein Iglu, dazu %s (%s)" + (". Mischen geht überall mit einem Mischtopf (bei den Möbeln)" if o.wild != null and not g._nah and g.lager.get(o.wunsch.m, 0) < 200 else ". Oder stell eine Kopie von Ritas Haus daraus hin: Ändern, Kopieren" if g.vorlagen.is_empty() else "")) % [Welt.NAME[o.wunsch.m], rez.get(o.wunsch.m, "")], minf(1, g.menge(o.position, 5.5, o.wunsch.m) / 50.0) * .5 + (.5 if g.haus(o.position).gut else 0.0), _k(o))
 func _moebel(p: Vector3) -> int: return g.de.moebel.filter(func(m: Dictionary) -> bool: return m.p.distance_to(p) < 6.0).size()
 ## Höchster selbst gebauter Punkt über dem Boden in der Nähe
 func _turm(p: Vector3) -> float:
@@ -165,7 +165,7 @@ func _erste_kante() -> void:
 	var a := g.sp.position; var z := g.nacht_.ort; var p := a.lerp(z, .5); var d := (z - a).cross(Vector3.UP).normalized()
 	for q: Vector3 in [p + d * 3, p - d * 3, p]: if g.w.boden(q.x, q.z) > Welt.WASSER + .3: p = q; break
 	p.y = g.w.boden(p.x, p.z, a.y + 6); var k := g.nacht_.setze(0, p + Vector3(0, 5, 0)); k.tempo = .45; k.tut = Kante.FLIEGT; k.v = Vector3(0, -2, 0); Sfx.play("horn", -8, 1.3)
-## Gibt die ersten n Aufsätze frei und das passende Werkzeug in die Hand
+## Gibt die ersten n Gruppen frei und das passende Werkzeug in die Hand
 func frei(n: int, id: String) -> void:
 	if g.formen_frei < n: g.formen_frei = n; g.hud.neu_form = 4.0
 	if g.viele(): g.werkzeug(id)

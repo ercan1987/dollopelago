@@ -1,14 +1,11 @@
 class_name Pult
 extends RefCounted
-## Die Anzeige am Handy: wenig, groß und unter den Daumen. Rechts Bauen, Saugen, Hopp, Zurück. Unten der Gürtel mit den Lieblingswerkzeugen.
-## Alles andere liegt in der Werkzeugkiste
-const KISTE := [
-	["Häuser", ["kuppel", "kuppel_tuer", "haus", "zelt", "turm", "wendel", "saeule", "pilz", "kegel", "schale", "kugel", "platte"]],
-	["Wände", ["wand", "bogenwand", "ring", "zinnen", "tor", "zaun", "weg", "bruecke", "rampe", "treppe", "roehre", "rutsche"]],
-	["Formen", ["strang", "glaetten", "ebnen", "heben", "senken", "faerben", "tuer", "fenster", "loch", "kappen", "tunnel", "graben"]],
-	["Dinge", ["versetzen", "kopieren", "stempel", "fahrzeug", "moebel"]],
-	["Stoffe", []]]
-const GURT := ["strang", "kuppel_tuer", "wand", "treppe", "tuer"]
+## Die Anzeige am Handy: wenig, groß und unter den Daumen. Rechts Bauen, Saugen, Hopp, Stoff.
+## Unten steht immer dieselbe Reihe mit sieben Gruppen. Antippen klappt die Formen darüber auf, eine Form antippen stellt sie sofort hin.
+## Dazu die Auswahl am Rechner (Q), die alles auf einmal zeigt
+const STOFFE := 9                  # aufgeklappt: Stoffe
+const KURZ := {"wendel": "Wendel", "zinnen": "Zinnen", "bogenwand": "Bogen", "ring": "Ring", "tor": "Tor"}      # auf den kleinen Kacheln
+const MASSE := 8                   # aufgeklappt: Regler für das Stück
 const HELL := Color("fff6ec")
 const TIN := Color("2b2640")
 const KOR := Color("ff7a5c")
@@ -19,10 +16,7 @@ var g: Spiel
 var frei := Rect2()                # hier stehen keine Knöpfe: Platz für Sprechblasen und Pfeile
 var auf_t := 0.0                   # so lange bleibt die Auftragskarte aufgeklappt
 var _alt := ""
-var seite := 0                     # offene Seite der Kiste
-var _takt := {}                    # wann ein Werkzeug zuletzt in der Hand war
-var _nr := 0
-var _platz := 5
+var offen := -1                    # welche Gruppe gerade aufgeklappt ist, sonst STOFFE oder MASSE
 
 func e(dx: float, dy: float, a: Rect2) -> Vector2:
 	return Vector2(a.end.x - dx if not g.einst.links else a.position.x + dx, a.end.y - dy)
@@ -35,24 +29,9 @@ func schritt(dt: float) -> void:
 	if x.t != _alt:
 		_alt = x.t
 		auf_t = 9.0
-	merke(g.fo.form())
-## Der Gürtel merkt sich, was man benutzt: Neues ersetzt das am längsten Unbenutzte
-func gurt() -> Array:
-	if not g.einst.has("gurt"): g.einst.gurt = GURT.duplicate()
-	return g.einst.gurt
-func merke(f: String) -> void:
-	var L := gurt()
-	var sicht := L.slice(0, _platz)
-	if not f in sicht:
-		var alt := 0
-		for i in sicht.size(): if _takt.get(L[i], -1) < _takt.get(L[alt], -1): alt = i
-		if f in L: L[L.find(f)] = L[alt]
-		L[alt] = f
-	if _takt.get(f, -1) != _nr:
-		_nr += 1
-		_takt[f] = _nr
+	if g.sp.faehrt or offen == MASSE and g.fo.fest.is_empty(): offen = -1
 func schluessel() -> Array:
-	return [auf_t > 0, h.funk_t < 7.0, g.hd.tritt, g.fo.fest.size(), int(g.fo.plan.get("k", 0)) if g.fo.fest else 0, g.fo.ok, _platz, g.fo.last.is_empty()]
+	return [auf_t > 0, h.funk_t < 7.0, g.hd.tritt, g.fo.fest.size(), int(g.fo.plan.get("k", 0)) if g.fo.fest else 0, g.fo.ok, offen, g.fo.wahl, g.fo.last.is_empty()]
 
 # ---------- Ruhige Schicht ----------
 func ruhig(a: Rect2, hoch: bool, x: Dictionary) -> void:
@@ -63,10 +42,13 @@ func ruhig(a: Rect2, hoch: bool, x: Dictionary) -> void:
 	if hoch and h._kl.size.x: oben = h._kl.end.y
 	var unten := a.end.y - 70
 	if g.sp.faehrt: _pedale(a)
-	elif g.fo.fest: unten = _einstellen(a, hoch)
 	else:
-		_knoepfe(a)
-		unten = _guertel(a, hoch)
+		if g.fo.fest: _einstellen(a)
+		else: _knoepfe(a)
+		_stoffknopf(a)
+		unten = _reihe(a, hoch)
+		if offen >= 0: unten = _klapp(a, hoch, unten)
+		elif g.fo.fest.is_empty(): unten = _groesse(a, hoch, unten)
 	_anlass(a, hoch, unten)
 	frei = Rect2(a.position.x + 10, oben + 6, a.size.x - 20, maxf(60, unten - oben - 60))
 	if not hoch:      # neben der Knopfsäule bleibt es auch frei
@@ -92,7 +74,20 @@ func _knoepfe(a: Rect2) -> void:
 	h._fb(f, p - Vector2(0, r * .17), r * .5)
 	_rund("sau", e(166 * k, 50 * k, a), 37 * k, KOR, "saugen" if g.fo.last.is_empty() else "zurueck", "Saugen" if g.fo.last.is_empty() else "Zurück", g.saugen, TIN)
 	_rund("hopp", e(52 * k, 170 * k, a), 31 * k, HELL, "hopp", "Hopp", false, TIN)
-	if g.w.rueck.size(): _rund("zurueck", e(140 * k, 132 * k, a), 22 * k, Color(TIN, .8), "zurueck", "", false, HELL)
+func _stoffknopf(a: Rect2) -> void:
+	var k := h.gr()
+	var p := e(142 * k, 134 * k, a)
+	var r := 25 * k
+	h._kn["stoffe"] = Rect2(p - Vector2.ONE * (r + 7), Vector2.ONE * (r + 7) * 2)
+	h.kreis(p, r + (6.0 if offen == STOFFE else 3.0), TIN)
+	if offen == STOFFE: h.kreis(p, r + 4, GELB)
+	h._stoff(p, r - 5, g.mat)
+	if Spiel.werk: return
+	var fu := minf(1, g.lager.get(g.mat, 0) / float(g.tank()))
+	if fu > .03: h.zei("voll%d" % ceili(fu * 16), p, r / .92, GELB if fu >= 1 else TUE)
+	var t := str(g.lager.get(g.mat, 0))
+	h.rand(h.text, p + Vector2(-30, r + 9), t, HORIZONTAL_ALIGNMENT_CENTER, 60, 13, 5, TIN)
+	h.tx(h.text, p + Vector2(-30, r + 9), t, 13, HELL, HORIZONTAL_ALIGNMENT_CENTER, 60)
 func _pedale(a: Rect2) -> void:
 	var k := h.gr()
 	_rund("gas", e(66 * k, 74 * k, a), 48 * k, TUE, "hoch", "Gas", g.hd.tritt > 0, HELL)
@@ -104,57 +99,81 @@ func _mitte(a: Rect2, hoch: bool) -> Vector2:
 	var li := 150.0
 	var re := 216.0 * h.gr()
 	return Vector2(a.position.x + li, a.end.x - re) if not g.einst.links else Vector2(a.position.x + re, a.end.x - li)
-func _guertel(a: Rect2, hoch: bool) -> float:
+## Die sieben Gruppen, immer am selben Platz. Jede zeigt die Form, die man darin zuletzt hatte
+func _reihe(a: Rect2, hoch: bool) -> float:
 	var m := _mitte(a, hoch)
-	var L := gurt()
-	var n := clampi(int((m.y - m.x) / 54) - 2, 2, L.size())
-	_platz = n
-	var s := minf(60, (m.y - m.x) / (n + 2))
-	var r := minf(25, s * .44)
-	var y := a.end.y - (44.0 if not hoch else 246.0 * h.gr())
-	var x0 := (m.x + m.y) / 2 - (n + 1) * s / 2
-	var jetzt: String = g.fo.form()
-	for i in n:
-		var p := Vector2(x0 + i * s, y)
-		var an: bool = L[i] == jetzt
-		h._kn["gu%d" % i] = Rect2(p - Vector2(s / 2, 31), Vector2(s, 62))
-		h.kreis(p, r + (5.0 if an else 2.0), TIN)
-		h.kreis(p, r + (3.0 if an else 0.0), GELB if an else HELL)
-		h._fb(L[i], p, r)
-	var p := Vector2(x0 + n * s, y)
-	h._kn["kiste"] = Rect2(p - Vector2(s / 2, 31), Vector2(s, 62))
-	h.kreis(p, r + 2, TIN)
-	h.zei("kiste", p, r * .66, HELL)
-	p.x += s
-	h._kn["stoffe"] = Rect2(p - Vector2(s / 2, 31), Vector2(s, 62))
-	h.kreis(p, r + 2, TIN)
-	h._stoff(p, r - 5, g.mat)
-	var fu := minf(1, g.lager.get(g.mat, 0) / float(g.tank())) if not Spiel.werk else 1.0
-	if fu > .03: h.zei("voll%d" % ceili(fu * 16), p, r / .92, GELB if fu >= 1 else TUE)
-	if not Spiel.werk:
-		var t := str(g.lager.get(g.mat, 0))
-		h.rand(h.text, p + Vector2(-30, r + 11), t, HORIZONTAL_ALIGNMENT_CENTER, 60, 13, 5, TIN)
-		h.tx(h.text, p + Vector2(-30, r + 11), t, 13, HELL, HORIZONTAL_ALIGNMENT_CENTER, 60)
-	var oben := y - r - 8
-	# Werkzeuge ohne Einstellen danach bekommen ihre Größe hier
+	var F := range(Former.WAFFEN.size()).filter(g.form_da)
+	var s := minf(66, (m.y - m.x) / F.size())
+	var r := minf(24, s * .42)
+	var y := a.end.y - (46.0 if not hoch else 264.0 * h.gr())
+	var x0 := (m.x + m.y) / 2 - (F.size() - 1) * s / 2
+	if not g.viele(): return a.end.y - 70
+	h.kasten(Rect2(x0 - s / 2 - 4, y - r - 7, s * F.size() + 8, r * 2 + 28), Color(TIN, .55), 24)
+	for j in F.size():
+		var i: int = F[j]
+		var p := Vector2(x0 + j * s, y)
+		var an := i == offen or offen < 0 and i == g.form
+		h._kn["fa%d" % i] = Rect2(p - Vector2(s / 2, r + 10), Vector2(s, r * 2 + 32))
+		h.kreis(p, r, GELB if an else HELL)
+		h._fb(g.fo.funk_in(i), p, r)
+		h.tx(h.text, p + Vector2(-s / 2, r + 14), Former.WAFFEN[i][1], 13 if s > 52 else 11, GELB if an else HELL, HORIZONTAL_ALIGNMENT_CENTER, s)
+	return y - r - 12
+## Was es gerade zum Aufklappen gibt: [Knopf, Name, gewählt]
+func _inhalt(i: int) -> Array:
+	if i == STOFFE: return g.vorrat().map(func(m: int) -> Array: return ["kt%d" % m, Welt.NAME[m], m == g.mat])
+	if Former.WAFFEN[i][0] == "moebel": return range(Moebel.ARTEN.size()).map(func(j: int) -> Array: return ["km%d" % j, Moebel.ARTEN[j][1], g.fo.form() == "moebel" and j == g.moebel_i])
+	return Former.WAFFEN[i][2].filter(func(f: String) -> bool: return f != "stempel" or g.vorlagen.size() > 0).map(func(f: String) -> Array: return ["kw" + f, KURZ.get(f, Former.FUNK[f][0]), f == g.fo.form()])
+func klappe(n: String) -> int: return STOFFE if n == "stoffe" else MASSE if n == "masse" else int(n.substr(2))
+func _klapp(a: Rect2, hoch: bool, unten: float) -> float:
+	var m := _mitte(a, hoch)
+	if offen == MASSE: return _regler(m, unten)
+	var L := _inhalt(offen)
+	var bw := minf(m.y - m.x, 520)
+	var ze := maxi(1, ceili(L.size() * 52.0 / bw))
+	while ze * 62 > unten - h._kart - 30 and ze > 1: ze -= 1
+	var sp := ceili(L.size() / float(ze))
+	var w := minf(86, bw / sp)
+	var hh := 64.0
+	var q := Rect2((m.x + m.y) / 2 - sp * w / 2 - 5, unten - 6 - ze * hh - 10, sp * w + 10, ze * hh + 10)
+	h._kn["kasten"] = q
+	h.kasten(q, Color(TIN, .9), 24)
+	for i in L.size(): _kachel(L[i], Rect2(q.position + Vector2(5 + (i % sp) * w, 5 + (i / sp) * hh), Vector2(w, hh)), true)
+	return q.position.y
+## Eine Kachel: Bild und Name, gewählt ist sie gelb
+func _kachel(e_: Array, q: Rect2, dunkel: bool) -> void:
+	var n: String = e_[0]
+	var an: bool = e_[2]
+	h._kn[n] = q
+	var r := minf(22, minf(q.size.x * .4, (q.size.y - 20) / 2))
+	var p := q.position + Vector2(q.size.x / 2, r + 3)
+	if an: h.kasten(q.grow(-2), GELB, 16)
+	elif not dunkel and q.has_point(h.get_global_mouse_position()): h.kasten(q.grow(-2), Color(TIN, .13), 16)
+	if n.begins_with("kt"): h._stoff(p, r - 2, int(n.substr(2)))
+	else:
+		h.kreis(p, r, HELL)
+		if not dunkel: h.zei("ringduenn", p, r / .86, Color(TIN, .25))
+		if n.begins_with("kw"): h._fb(n.substr(2), p, r)
+		else: h.zei("mo_" + Moebel.ARTEN[int(n.substr(2))][0], p, r)
+	var z := 13
+	while h.breit(h.text, e_[1], z) > q.size.x - 4 and z > 7: z -= 1
+	h.tx(h.text, Vector2(q.position.x, q.end.y - (7 if q.size.y > 50 else 5)), e_[1], z, TIN if an or not dunkel else HELL, HORIZONTAL_ALIGNMENT_CENTER, q.size.x)
+## Sprühen und Kneten: die Größe, kurz nach dem Wählen
+func _groesse(a: Rect2, hoch: bool, unten: float) -> float:
 	var f: String = g.fo.form()
 	var t := ""
 	var pf := "minus"
-	if f == "moebel":
-		t = Moebel.ARTEN[g.moebel_i][1]
-		pf = "links"
-	elif f == "stempel" and g.vorlagen.size() > 1:
+	if f == "stempel" and g.vorlagen.size() > 1:
 		t = "Kopie %d von %d" % [clampi(g.vorlage_i, 1, g.vorlagen.size()), g.vorlagen.size()]
 		pf = "links"
 	elif g.fo.art() in [Former.MALEN, Former.PINSEL] or not g.fo.fein and g.fo.hauptmasz() != "": t = "%s  %s" % [g.fo.name_(), g.fo.vorgabe()]
-	if t != "" and g.viele() and (pf == "links" or h.funk_t < 7.0):      # die Größe nur nach dem Wählen, noch mal antippen zeigt sie wieder
-		var b := h.breit(h.text, t, 15) + 112
-		var q := Rect2((m.x + m.y) / 2 - b / 2, oben - 42, b, 40)
-		h.kasten(q, Color(TIN, .85), 20)
-		h.tx(h.text, q.position + Vector2(0, 26), t, 15, HELL, HORIZONTAL_ALIGNMENT_CENTER, b)
-		_schritt(q, "mo", pf)
-		oben -= 46
-	return oben
+	if t == "" or not g.viele() or pf == "minus" and h.funk_t > 7.0: return unten
+	var m := _mitte(a, hoch)
+	var b := h.breit(h.text, t, 15) + 112
+	var q := Rect2((m.x + m.y) / 2 - b / 2, unten - 46, b, 40)
+	h.kasten(q, Color(TIN, .85), 20)
+	h.tx(h.text, q.position + Vector2(0, 26), t, 15, HELL, HORIZONTAL_ALIGNMENT_CENTER, b)
+	_schritt(q, "mo", pf)
+	return unten - 50
 ## Minus und Plus an den Enden eines Kastens
 func _schritt(q: Rect2, n: String, bild: String, k := "") -> void:
 	for d: float in [-1.0, 1.0]:
@@ -162,22 +181,21 @@ func _schritt(q: Rect2, n: String, bild: String, k := "") -> void:
 		h._kn[n + ("-" if d < 0 else "+") + k] = Rect2(m - Vector2(q.size.y / 2 + 4, q.size.y / 2 + 5), Vector2(q.size.y + 12, q.size.y + 10))
 		h.kreis(m, q.size.y / 2 - 4, HELL)
 		h.zei(({"minus": "plus", "links": "rechts"}[bild]) if d > 0 else bild, m, 8, TIN)
-## Das Stück steht zur Einstellung: großer Haken, Weg, und nur die Regler, die Finger nicht können
-func _einstellen(a: Rect2, hoch: bool) -> float:
+## Das Stück steht zur Einstellung: großer Haken, Weg und Maße
+func _einstellen(a: Rect2) -> void:
 	var k := h.gr()
-	var p := e(68 * k, 72 * k, a)
-	_rund("spr", p, 50 * k, TUE if g.fo.ok else Color("9a93a8"), "haken", "Fertig", g.spruehen, HELL)
+	_rund("spr", e(68 * k, 72 * k, a), 50 * k, TUE if g.fo.ok else Color("9a93a8"), "haken", "Fertig", g.spruehen, HELL)
 	_rund("sau", e(172 * k, 50 * k, a), 37 * k, KOR, "kreuz", "Weg", g.saugen, TIN)
-	_rund("hopp", e(52 * k, 180 * k, a), 31 * k, HELL, "hopp", "Hopp", false, TIN)
-	var m := _mitte(a, hoch)
+	_rund("masse", e(52 * k, 180 * k, a), 31 * k, GELB if offen == MASSE else HELL, "regler", "Maße", false, TIN)
+func _regler(m: Vector2, unten: float) -> float:
 	var L := g.fo.regler().filter(func(r: String) -> bool: return not r in ["x", "z"])
-	var sp := 2 if hoch or (m.y - m.x) / L.size() < 112 else L.size()
+	var sp := 2 if (m.y - m.x) / L.size() < 112 else L.size()
 	var ze := ceili(L.size() / float(sp))
 	var w := minf(172, (m.y - m.x) / sp)
-	var y0 := a.end.y - 8 - ze * 50 if not hoch else a.end.y - 222 * k - ze * 50
+	var y0 := unten - 6 - ze * 50
 	for i in L.size():
 		var q := Rect2((m.x + m.y) / 2 - sp * w / 2 + (i % sp) * w + 3, y0 + (i / sp) * 50 + 3, w - 6, 44)
-		h.kasten(q, Color(TIN, .85), 22)
+		h.kasten(q, Color(TIN, .88), 22)
 		h.tx(h.text, q.position + Vector2(0, 27), Former.REGLER[L[i]], 14, HELL, HORIZONTAL_ALIGNMENT_CENTER, q.size.x)
 		_schritt(q, "fe", "minus", L[i])
 	return y0
@@ -186,7 +204,7 @@ func _anlass(a: Rect2, hoch: bool, unten: float) -> void:
 	if g._nah: L.append(["misch", "Mischen", GELB])
 	if g.sp.faehrt: L.append(["steig", "Aussteigen", HELL])
 	elif g._nah_f: L.append(["steig", "Einsteigen", Color("9fe0c8")])
-	if L.is_empty() or g.fo.fest: return
+	if L.is_empty() or g.fo.fest or offen >= 0: return
 	var m := _mitte(a, hoch)
 	var b := -8.0
 	for q: Array in L: b += h.breit(h.fett, q[1], 18) + 44
@@ -201,17 +219,18 @@ func _menue(a: Rect2) -> void:
 	h._kn["buch"] = Rect2(m - Vector2.ONE * 29, Vector2.ONE * 58)
 	h.kreis(m, 22, Color(TIN, .8))
 	for y: float in [-7.0, 0.0, 7.0]: h.kasten(Rect2(m + Vector2(-10, y - 1.7), Vector2(20, 3.4)), HELL, 2)
+	if g.w.rueck.size() and g.fo.fest.is_empty(): _rund("zurueck", m + Vector2(0, 54), 19, Color(TIN, .8), "zurueck", "", false, HELL)
 ## Auftrag: schmal, nach einer Änderung oder beim Antippen ein paar Sekunden ausführlich
 func _karte(a: Rect2, x: Dictionary, hoch: bool) -> void:
 	if g.rennen.an:
 		h._kart = 8.0
 		return
 	var b := a.size.x - 76 if hoch else minf(a.size.x * .5, 420)
-	var offen := auf_t > 0
+	var offen_ := auf_t > 0 and g.fo.fest.is_empty() and offen < 0
 	var z := 16
 	var bt := b - 62
 	var h1 := h.text.get_multiline_string_size(x.t, HORIZONTAL_ALIGNMENT_LEFT, bt, z).y
-	if not offen:
+	if not offen_:
 		var kurz := h.breit(h.text, x.t, 15)
 		z = 15
 		if kurz > bt:
@@ -220,18 +239,18 @@ func _karte(a: Rect2, x: Dictionary, hoch: bool) -> void:
 		else:
 			b = kurz + 64
 			h1 = h.text.get_height(z)
-	var h2 := h.text.get_multiline_string_size(x.tipp, HORIZONTAL_ALIGNMENT_LEFT, bt, 14).y if offen and x.tipp != "" else 0.0
-	var ho := maxf(42, h1 + h2 + 18 + (9 if x.k >= 0 and offen else 0))
+	var h2 := h.text.get_multiline_string_size(x.tipp, HORIZONTAL_ALIGNMENT_LEFT, bt, 14).y if offen_ and x.tipp != "" else 0.0
+	var ho := maxf(42, h1 + h2 + 18 + (9 if x.k >= 0 and offen_ else 0))
 	var p := a.position + Vector2(8, 8)
 	h._kart = ho + 8
 	h._kn["karte"] = Rect2(p, Vector2(b, ho))
 	h.kasten(Rect2(p + Vector2(0, 3), Vector2(b, ho)), Color(TIN, .5), 21)
 	h.kasten(Rect2(p, Vector2(b, ho)), HELL, 21)
 	h._kopf(p + Vector2(25, minf(ho / 2, 30)), x.wer, .72)
-	h._zi.draw_multiline_string(h.text, p + Vector2(50, (ho - h1 - h2 - (9 if x.k >= 0 and offen else 0)) / 2 + h.text.get_ascent(z)), x.t, HORIZONTAL_ALIGNMENT_LEFT, bt, z, -1, TIN)
+	h._zi.draw_multiline_string(h.text, p + Vector2(50, (ho - h1 - h2 - (9 if x.k >= 0 and offen_ else 0)) / 2 + h.text.get_ascent(z)), x.t, HORIZONTAL_ALIGNMENT_LEFT, bt, z, -1, TIN)
 	if h2 > 0: h._zi.draw_multiline_string(h.text, p + Vector2(50, 9 + h1 + h.text.get_ascent(14)), x.tipp, HORIZONTAL_ALIGNMENT_LEFT, bt, 14, -1, Color("8a5f6e"))
 	if x.k >= 0:
-		var q := Rect2(p + Vector2(50, ho - 12), Vector2(b - 68, 6)) if offen else Rect2(p + Vector2(16, ho - 5), Vector2(b - 32, 4))
+		var q := Rect2(p + Vector2(50, ho - 12), Vector2(b - 68, 6)) if offen_ else Rect2(p + Vector2(16, ho - 5), Vector2(b - 32, 4))
 		h.kasten(q, Color(TIN, .14), 3)
 		if x.k > .02: h.kasten(Rect2(q.position, Vector2(maxf(6, q.size.x * x.k), q.size.y)), TUE, 3)
 ## Tageszeit, Urklecks und Murmeln, klein
@@ -276,9 +295,14 @@ func lebendig(a: Rect2) -> void:
 	for q: Array in L:
 		var zieht: bool = g.hd.finger("stueck").get("griff", {}).get("teil", "") == q[0]
 		var r := (24.0 if q[0] == "m" else 19.0) * (1.15 if zieht else 1.0)
+		if q[0] in ["g", "h"] and not zieht:      # Linie zum Teil, damit klar ist, wozu der Griff gehört
+			for e_: Array in L: if e_[0] == "m": h._zi.draw_line(e_[1], q[1], Color(HELL, .5), 3)
 		h.kreis(q[1], r + 3, TIN)
 		h.kreis(q[1], r, GELB if zieht else HELL)
 		if q[0] == "m": h.zei("versetzen", q[1], r * .9)
+		elif q[0] == "g": for z: String in ["links", "rechts"]: h.zei(z, q[1] + Vector2(-7 if z == "links" else 7, 0), 6, TIN)
+		elif q[0] == "h": for z: String in ["hoch", "runter"]: h.zei(z, q[1] + Vector2(0, -7 if z == "hoch" else 7), 6, TIN)
+		elif q[0] == "d": h.zei("zurueck", q[1], r * .75, TIN)
 		else: h.kreis(q[1], 6, TIN)
 	var wart := g.hd.finger("blick")
 	if wart and not wart.zog and wart.t > .14 and g.fo.fest.is_empty(): h.zei("voll%d" % clampi(ceili((wart.t - .14) / (Hand.LANG - .14) * 16), 1, 16), wart.p, 58, HELL)
@@ -292,109 +316,52 @@ func kreuz() -> Vector2:
 	if g.hd.zeig != null: return g.hd.zeig + Vector2(0, -112)
 	return h.size / 2
 
-# ---------- Werkzeugkiste ----------
-func auf(s := -1) -> void:
-	if s >= 0: seite = s
-	else:
-		for i in 4: if g.fo.form() in KISTE[i][1]: seite = i
-	g.hd.los()
-	g.stand = "kiste"
-	Sfx.play("tuer")
-func zu() -> void:
-	g.stand = "spiel"
-	Sfx.play("klick")
-func kiste(a: Rect2, hoch: bool) -> void:
+# ---------- Auswahl am Rechner ----------
+## Alles auf einmal: jede Gruppe eine Zeile, darunter die Stoffe. Ein Klick nimmt es in die Hand
+func palette(a: Rect2) -> void:
 	h._zi.draw_rect(Rect2(Vector2.ZERO, h.size), Color(TIN, .5))
 	h._kn["zu"] = Rect2(Vector2.ZERO, h.size)
-	var b := minf(a.size.x - 12, 760)
-	var ho := minf(a.size.y - 12, 356.0 if not hoch else 560.0)
-	var r := Rect2(a.get_center().x - b / 2, a.end.y - ho - 6 if hoch else a.get_center().y - ho / 2, b, ho)
+	var F := range(Former.WAFFEN.size()).filter(g.form_da)
+	F.append(STOFFE)
+	var b := minf(a.size.x - 16, 1080)
+	var li := 104.0 if b > 700 else 64.0
+	var sp := 12
+	var w := (b - li - 20) / sp
+	var Z := F.map(func(i: int) -> int: return maxi(1, ceili(_inhalt(i).size() / float(sp))))
+	var zeilen: int = Z.reduce(func(x: int, y: int) -> int: return x + y, 0)
+	var hh := minf(74, (a.size.y - 60) / zeilen)
+	var ho := zeilen * hh + 44
+	var r := Rect2(a.get_center() - Vector2(b, ho) / 2, Vector2(b, ho))
 	h._kn["kasten"] = r
-	h.kasten(Rect2(r.position + Vector2(0, 5), r.size), TIN, 28)
-	h.kasten(r, HELL, 28)
-	var tb := (b - 20 - (0.0 if hoch else 56.0)) / 5
-	for i in 5:
-		var q := Rect2(r.position.x + 10 + i * tb, r.position.y + 9, tb - 5, 46)
-		h._kn["ks%d" % i] = q
-		h.kasten(q, TIN if seite == i else Color(TIN, .1), 23)
-		h.tx(h.text, q.position + Vector2(0, 29), KISTE[i][0], 16 if tb > 80 else 14, HELL if seite == i else TIN, HORIZONTAL_ALIGNMENT_CENTER, q.size.x)
-	if not hoch:
-		var c := Vector2(r.end.x - 32, r.position.y + 32)
-		h._kn["zu2"] = Rect2(c - Vector2.ONE * 27, Vector2.ONE * 54)
-		h.kreis(c, 18, TIN)
-		h.zei("kreuz", c, 9, HELL)
-	var feld := Rect2(r.position + Vector2(8, 62), r.size - Vector2(16, 70))
-	if seite == 4: _stoffe(feld, hoch)
-	else:
-		var L: Array = KISTE[seite][1]
-		var gross := L.size() < 6      # viel Platz: gleich dazuschreiben, wie es geht
-		var sp := 3 if hoch else 6
-		var ze := 4 if hoch else 2
-		if gross:
-			sp = 1 if hoch else L.size()
-			ze = L.size() if hoch else 1
-		var w := feld.size.x / sp
-		var hh := feld.size.y / ze
-		for i in L.size():
-			var f: String = L[i]
-			var da := _da(f)
-			var q := Rect2(feld.position + Vector2((i % sp) * w + 4, (i / sp) * hh + 4), Vector2(w - 8, hh - 8))
-			var jetzt: bool = g.fo.form() == f
-			if da: h._kn["kw" + f] = q
-			h.kasten(q, GELB if jetzt else Color(TIN, .07), 20)
-			var rr := minf(34, minf(q.size.x * .3, q.size.y * .32))
-			var m := q.position + Vector2(q.size.x / 2, q.size.y / 2 - 11)
-			if gross:
-				m = q.position + (Vector2(52, q.size.y / 2) if hoch else Vector2(q.size.x / 2, 62))
-				var wo := Rect2(q.position + Vector2(100, 0), q.size - Vector2(108, 0)) if hoch else Rect2(q.position + Vector2(6, 108), q.size - Vector2(12, 108))
-				var al := HORIZONTAL_ALIGNMENT_LEFT if hoch else HORIZONTAL_ALIGNMENT_CENTER
-				h.tx(h.text, wo.position + Vector2(0, q.size.y / 2 - 6 if hoch else 18), Former.FUNK[f][0], 17, TIN, al, wo.size.x)
-				h._zi.draw_multiline_string(h.text, wo.position + Vector2(0, q.size.y / 2 + 15 if hoch else 42), g.fo.info_hand(f), al, wo.size.x, 14, 4, Color("8a5f6e"))
-				h.kreis(m, rr + 2, TIN)
-				h.kreis(m, rr, HELL)
-				h._fb(f, m, rr)
-				continue
-			h.kreis(m, rr + 2, TIN if da else Color(TIN, .25))
-			h.kreis(m, rr, HELL)
-			h._fb(f, m, rr)
-			var na: String = Former.FUNK[f][0]
-			var z := 15
-			while h.breit(h.text, na, z) > q.size.x - 6 and z > 11: z -= 1
-			h.tx(h.text, Vector2(q.position.x, q.end.y - 9), na, z, TIN if da else Color(TIN, .4), HORIZONTAL_ALIGNMENT_CENTER, q.size.x)
-func _da(f: String) -> bool:
-	for i in Former.WAFFEN.size(): if f in Former.WAFFEN[i][2]: return g.form_da(i)
-	return false
-func _stoffe(feld: Rect2, hoch: bool) -> void:
-	var L := g.vorrat()
-	var sp := 3 if hoch else 5
-	while ceili(L.size() / float(sp)) * (64 if hoch else 56) > feld.size.y and sp < 9: sp += 1
-	var ze := maxi(ceili(L.size() / float(sp)), 3 if hoch else 2)
-	var w := feld.size.x / sp
-	var hh := minf(feld.size.y / ze, 130)
-	for i in L.size():
-		var m: int = L[i]
-		var q := Rect2(feld.position + Vector2((i % sp) * w + 4, (i / sp) * hh + 4), Vector2(w - 8, hh - 8))
-		h._kn["kt%d" % m] = q
-		h.kasten(q, GELB if m == g.mat else Color(TIN, .07), 20)
-		var rr := minf(26, q.size.y * .27)
-		h._stoff(q.position + Vector2(q.size.x / 2, 9 + rr), rr, m)
-		var na: String = Welt.NAME[m]
-		var z := 15
-		while h.breit(h.text, na, z) > q.size.x - 6 and z > 10: z -= 1
-		h.tx(h.text, Vector2(q.position.x, q.end.y - (24 if q.size.y > 80 and not Spiel.werk else 9)), na, z, TIN, HORIZONTAL_ALIGNMENT_CENTER, q.size.x)
-		if q.size.y > 80 and not Spiel.werk: h.tx(h.text, Vector2(q.position.x, q.end.y - 8), str(g.lager.get(m, 0)), 13, Color("8a5f6e"), HORIZONTAL_ALIGNMENT_CENTER, q.size.x)
+	h.kasten(Rect2(r.position + Vector2(0, 6), r.size), TIN, 30)
+	h.kasten(r, HELL, 30)
+	var c := Vector2(r.end.x - 28, r.position.y + 27)
+	h._kn["zu2"] = Rect2(c - Vector2.ONE * 24, Vector2.ONE * 48)
+	h.kreis(c, 15, TIN)
+	h.zei("kreuz", c, 8, HELL)
+	h.tx(h.text, r.position + Vector2(0, 26), "Anklicken und losbauen. Schneller geht es mit den Tasten 1 bis 7 und dem Mausrad", 14 if b > 700 else 11, Color("8a5f6e"), HORIZONTAL_ALIGNMENT_CENTER, b)
+	var y := r.position.y + 36
+	for j in F.size():
+		var i: int = F[j]
+		var hz: float = Z[j] * hh
+		if j % 2 == 0: h.kasten(Rect2(r.position.x + 8, y, b - 16, hz), Color(TIN, .05), 16)
+		h.tx(h.fett, Vector2(r.position.x + 44 if li > 70 else r.position.x + 12, y + hh / 2 + 6), "Stoff" if i == STOFFE else Former.WAFFEN[i][1], 17 if li > 70 else 11, TIN)
+		if li > 70:
+			h.kreis(Vector2(r.position.x + 28, y + hh / 2), 11, TIN)
+			h.tx(h.text, Vector2(r.position.x + 17, y + hh / 2 + 5), "T" if i == STOFFE else str(i + 1), 13, HELL, HORIZONTAL_ALIGNMENT_CENTER, 22)
+		var L := _inhalt(i)
+		for k in L.size(): _kachel(L[k], Rect2(r.position.x + li + 8 + (k % sp) * w, y + (k / sp) * hh, w, hh), false)
+		y += hz
 ## Knöpfe, die es nur hier gibt. Rückgabe: war es einer?
 func tippe(n: String) -> bool:
 	match n:
 		"karte": auf_t = 0.0 if auf_t > 0 else 7.0
-		"kiste": auf()
-		"stoffe": auf(4)
 		"zu", "zu2":
 			if g.stand != "kiste": return false
-			zu()
+			g.wahl_zu()
 		"kasten": pass
 		"los":
-			g.einst.lern = true
+			g.einst.lern = 2
 			g.stand = "spiel"
 			g.sich = maxf(g.sich, 17)
 			Sfx.play("klick")
@@ -402,27 +369,31 @@ func tippe(n: String) -> bool:
 			g.stand = "lern"
 			Sfx.play("klick")
 		_:
-			if n.begins_with("gu"): _nimm(gurt()[int(n.substr(2))])
-			elif n.begins_with("ks"):
-				seite = int(n.substr(2))
-				Sfx.play("klick")
-			elif n.begins_with("kw"):
-				zu()
-				_nimm(n.substr(2))
+			if n.begins_with("kw"): nimm(n.substr(2))
+			elif n.begins_with("km"):
+				g.moebel_i = int(n.substr(2))
+				nimm("moebel")
 			elif n.begins_with("kt"):
 				g.mat = int(n.substr(2))
-				zu()
-				h.sage("%s: %s" % [Welt.NAME[g.mat], g.kann_text(g.mat)])
+				g.fo._key = ""
+				Sfx.play("klick")
+				if g.stand == "kiste": g.wahl_zu()
+				elif g.fo.fest.is_empty():
+					offen = -1
+					h.sage("%s: %s" % [Welt.NAME[g.mat], g.kann_text(g.mat)])
 			else: return false
 	return true
-func _nimm(f: String) -> void:
-	g.werkzeug(f)
-	merke(f)
+## Gewählt heißt: Es steht sofort da. Nur was erst ein Ziel braucht (Tür, Versetzen, Pinsel), sagt, was zu tun ist
+func nimm(f: String) -> void:
+	if g.stand == "kiste": g.wahl_zu()
+	var steht := g.hol(f, true)
 	Sfx.play("klick")
+	if g.hand() and steht: return
+	offen = -1
 	h.sage("%s: %s" % [g.fo.name_(), g.fo.info_()])
 
 # ---------- Einführung ----------
-const LERN := [["Laufen", "Linker Daumen"], ["Umsehen", "Rechts wischen"], ["Bauen", "Antippen, schieben, Fertig"], ["Saugen", "Finger liegen lassen oder Saugen halten"]]
+const LERN := [["Laufen", "Linker Daumen"], ["Umsehen", "Rechts wischen"], ["Bauen", "Unten aussuchen, schieben, Fertig"], ["Saugen", "Finger liegen lassen oder Saugen halten"]]
 func lern(a: Rect2, hoch: bool) -> void:
 	h._zi.draw_rect(Rect2(Vector2.ZERO, h.size), Color(TIN, .62))
 	var b := minf(a.size.x - 16, 720)

@@ -45,7 +45,7 @@ func _ready() -> void:
 		soll("%s: %s" % [Welt.NAME[g.ergebnis], g.kann_text(g.ergebnis)], g.ergebnis > 21 and Welt.TEILE[g.ergebnis] == z[2])
 	await bild("mischer2"); g.mische_zu(); await warte(.2)
 	# Der Stoff kann beides: hüpfen und kleben
-	var m: int = Welt.knete(7, 12); g.lager[m] = 3000; g.mat = m; g.form_wahl(1); g.sp.position = Vector3(q.x, g.w.boden(q.x, q.y) + .1, q.y); await warte(.5); var bo := g.sp.position - Vector3(0, 0, 7); bo.y = g.w.boden(bo.x, bo.z); g.jobs.append(g._job("kuppel", Vector3(bo.x, g.w.boden(bo.x, bo.z), bo.z), bo, .37, 3.2)); await warte(1.2); schau(Vector3(bo.x, bo.y + 1.5, bo.z)); await bild("kuppel")
+	var m: int = Welt.knete(7, 12); g.lager[m] = 3000; g.mat = m; g.werkzeug("kuppel"); g.sp.position = Vector3(q.x, g.w.boden(q.x, q.y) + .1, q.y); await warte(.5); var bo := g.sp.position - Vector3(0, 0, 7); bo.y = g.w.boden(bo.x, bo.z); g.jobs.append(g._job("kuppel", Vector3(bo.x, g.w.boden(bo.x, bo.z), bo.z), bo, .37, 3.2)); await warte(1.2); schau(Vector3(bo.x, bo.y + 1.5, bo.z)); await bild("kuppel")
 	soll("Kuppel aus Mischung steht (%d)" % g.menge(bo, 5, m), g.menge(bo, 5, m) > 200 and g.menge(bo, 5, Welt.GUMMI) > 200); g.sp.position = Vector3(bo.x, g.w.boden(bo.x, bo.z) + 3, bo.z); g.sp.v = Vector3.ZERO; var hv := 0.0; for i in 60: await get_tree().process_frame; hv = maxf(hv, g.sp.v.y)
 	soll("Mischung federt (%.1f)" % hv, hv > 5)
 	# Bewohner

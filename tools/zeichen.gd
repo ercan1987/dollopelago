@@ -9,19 +9,19 @@ const SS := 4      # vierfach groß malen, dann verkleinern
 var _scheibe: ImageTexture
 var B := Control.new()
 func _ready() -> void:
-	_mach_scheibe(); var v := SubViewport.new(); v.size = Vector2i(1024, 1024) * SS; v.transparent_bg = true; v.disable_3d = true; v.render_target_update_mode = SubViewport.UPDATE_ALWAYS; add_child(v); v.add_child(B); B.scale = Vector2.ONE * SS; B.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS; B.draw.connect(_malen)
+	_mach_scheibe(); var v := SubViewport.new(); v.size = Vector2i(1024, 1280) * SS; v.transparent_bg = true; v.disable_3d = true; v.render_target_update_mode = SubViewport.UPDATE_ALWAYS; add_child(v); v.add_child(B); B.scale = Vector2.ONE * SS; B.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS; B.draw.connect(_malen)
 	for k in 4: await RenderingServer.frame_post_draw
 	var m := v.get_texture().get_image(); m.convert(Image.FORMAT_RGBA8); var k := SS
 	while k > 1: m.shrink_x2(); k /= 2
-	for y in 1024: for x in 1024:      # auf durchsichtigem Grund gemalt: Farbe wieder durch die Deckkraft teilen
+	for y in 1280: for x in 1024:      # auf durchsichtigem Grund gemalt: Farbe wieder durch die Deckkraft teilen
 		var c := m.get_pixel(x, y); if c.a > 0 and c.a < 1: m.set_pixel(x, y, Color(minf(1, c.r / c.a), minf(1, c.g / c.a), minf(1, c.b / c.a), c.a))
 	var weiss := _scheibe.get_image(); weiss.clear_mipmaps(); m.blit_rect(weiss, Rect2i(0, 0, 256, 256), Vector2i.ZERO)
-	for y in 1024: for x in 1024: var c := m.get_pixel(x, y); if c.a == 0: m.set_pixel(x, y, _nachbar(m, x, y))
+	for y in 1280: for x in 1024: var c := m.get_pixel(x, y); if c.a == 0: m.set_pixel(x, y, _nachbar(m, x, y))
 	m.save_png("/tmp/zeichen.png"); DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://assets/ui")); print("Info gespeichert: ", ResourceSaver.save(m, "res://assets/ui/zeichen.res", ResourceSaver.FLAG_COMPRESS)); get_tree().quit()
 ## Durchsichtige Punkte bekommen die Farbe ihres Nachbarn, sonst gibt es dunkle Säume
 func _nachbar(m: Image, x: int, y: int) -> Color:
 	for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-		var q := Vector2i(x, y) + d; if q.x < 0 or q.y < 0 or q.x > 1023 or q.y > 1023: continue
+		var q := Vector2i(x, y) + d; if q.x < 0 or q.y < 0 or q.x > 1023 or q.y > 1279: continue
 		var c := m.get_pixelv(q); if c.a > .02: return Color(c.r, c.g, c.b, 0)
 	return Color(1, 1, 1, 0)
 func _malen() -> void:
@@ -46,7 +46,6 @@ func _malen() -> void:
 			"hopp":
 				_weiss(p, r, [0, -.9, .8, -.06, -.8, -.06]); K_(p + Vector2(-.27, -.12) * r, Vector2(.54, .52) * r, Color.WHITE, 3); K_(p + Vector2(-.62, .62) * r, Vector2(1.24, .24) * r, Color.WHITE, 7)
 			"haken": B.draw_polyline(PackedVector2Array([p + Vector2(-.78, .06) * r, p + Vector2(-.22, .62) * r, p + Vector2(.8, -.58) * r]), Color.WHITE, r * .36, true); for u: Vector2 in [Vector2(-.78, .06), Vector2(-.22, .62), Vector2(.8, -.58)]: kreis(p + u * r, r * .18, Color.WHITE)
-			"kiste": for x: float in [-.52, .52]: for y: float in [-.52, .52]: K_(p + Vector2(x - .4, y - .4) * r, Vector2(.8, .8) * r, Color.WHITE, 12)
 			"uhr": var ge := Nacht.TAG + Nacht.NACHT; var w := TAU * Nacht.TAG / ge; B.draw_arc(p, r * .82, -PI / 2, -PI / 2 + w, 60, GELB, 20, true); B.draw_arc(p, r * .82, -PI / 2 + w, PI * 1.5, 40, Color("4a4f8a"), 20, true)
 			_:
 				if n.begins_with("voll"): var k := int(n.substr(4)); B.draw_arc(p, r * .9, -PI / 2, -PI / 2 + TAU * k / 16.0, 40, Color.WHITE, r * .147, true)
@@ -105,6 +104,17 @@ func _funkbild(f: String, p: Vector2, r: float) -> void:
 		"stempel": K.call(-.55, -.5, 1.1, 1.0, 6); _strich(p, r * .3, true, HELL)
 		"fahrzeug": K.call(-.6, -.3, 1.2, .5, 6); K.call(-.32, -.58, .64, .5, 5); for s: float in [-.34, .34]: kreis(p + Vector2(r * s, r * .3), r * .24, c); kreis(p + Vector2(r * s, r * .3), r * .1, HELL)
 		"moebel": K.call(-.4, -.05, .8, .25); K.call(-.42, -.55, .24, .7); for s: float in [-.3, .3]: B.draw_line(p + Vector2(r * s, r * .1), p + Vector2(r * s, r * .55), c, r * .13, true)
+		"mo_bett": K.call(-.7, .0, 1.4, .3, 5); K.call(-.7, -.4, .16, .9, 3); K.call(.56, -.1, .14, .6, 3); K.call(-.46, -.24, .4, .2, 5)
+		"mo_tisch": K.call(-.66, -.3, 1.32, .2, 4); for s: float in [-.5, .36]: K.call(s, -.2, .14, .72, 2)
+		"mo_hocker": K.call(-.42, -.22, .84, .24, 6); for s: float in [-.34, .2]: K.call(s, -.1, .14, .6, 2)
+		"mo_lampe": _flaeche(p, r, [-.42, -.08, -.22, -.62, .22, -.62, .42, -.08]); K.call(-.06, -.08, .12, .6, 2); K.call(-.28, .46, .56, .14, 3)
+		"mo_blume": _flaeche(p, r, [-.3, .14, .3, .14, .2, .6, -.2, .6]); for q: Vector2 in [Vector2(-.26, -.2), Vector2(.26, -.2), Vector2(0, -.46)]: kreis(p + q * r, r * .22, c)
+		"mo_regal": K.call(-.5, -.62, .12, 1.24, 2); K.call(.38, -.62, .12, 1.24, 2); for y: float in [-.62, -.1, .44]: K.call(-.5, y, 1.0, .13, 2); K.call(-.24, -.38, .16, .28, 2); K.call(.04, .12, .24, .32, 2)
+		"mo_teppich": _flaeche(p, r, [-.4, -.3, .4, -.3, .7, .36, -.7, .36]); _zug(p, r, [-.28, -.1, .28, -.1], .08)
+		"mo_tuer": kreis(p, r * .62, c); kreis(p, r * .44, HELL); kreis(p + Vector2(.22, 0) * r, r * .1, c)
+		"mo_fahne": K.call(-.42, -.66, .12, 1.32, 2); _flaeche(p, r, [-.3, -.62, .58, -.36, -.3, -.04])
+		"mo_tor": B.draw_arc(p + Vector2(0, r * .1), r * .56, PI, TAU, 18, c, r * .18, true); for x: float in [-.56, .56]: _zug(p, r, [x, .08, x, .6], .18)
+		"mo_topf": K.call(-.5, -.12, 1.0, .62, 8); K.call(-.62, -.26, 1.24, .18, 4); for x: float in [-.2, .1, .3]: kreis(p + Vector2(x, -.46 - absf(x) * .3) * r, r * .1, c)
 func _welle(p: Vector2, r: float) -> PackedVector2Array:
 	var o := PackedVector2Array()
 	for i in 13: o.append(p + Vector2(lerpf(-r, r, i / 12.0), sin(i * .52) * r * .6))

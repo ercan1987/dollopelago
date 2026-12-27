@@ -1,22 +1,22 @@
 class_name Former
 extends Node3D
-## Die Werkzeugwaffe: zehn Aufsätze, jeder mit eigenen Funktionen. Zeigt immer die echte Form an der echten Stelle, bevor etwas entsteht.
+## Die Werkzeugwaffe: sieben Gruppen mit 41 Funktionen. Zeigt immer die echte Form an der echten Stelle, bevor etwas entsteht.
 ## Zielen ergibt eine Haltung (Ort, Größe, Richtung), daraus rechnet _planen Vorschau, Kosten und Bauaufträge. Der Feinbau ändert nur die Haltung
 enum {MALEN, PUNKT, LINIE, FUSS, LOCH, BOHR, PINSEL, DING, MOEBEL}
+## Sieben feste Gruppen, am Handy die Reihe unten, am Rechner die Tasten 1 bis 7. Die erste muss mit dem Strang anfangen
 const WAFFEN := [
-	["sprueher", "Sprüher", ["strang", "weg", "zaun"]],
-	["kuppler", "Kuppelkanone", ["kuppel", "kuppel_tuer", "haus", "zelt", "schale", "kugel"]],
-	["maurer", "Mauerwerfer", ["wand", "bogenwand", "ring", "zinnen", "tor"]],
-	["brueckner", "Brückenschläger", ["bruecke", "rampe", "treppe", "platte"]],
-	["tuermer", "Turmbauer", ["turm", "wendel", "saeule", "pilz", "kegel"]],
-	["roehrer", "Röhrenbohrer", ["roehre", "rutsche", "tunnel", "graben"]],
-	["schneider", "Schneider", ["tuer", "fenster", "loch", "kappen"]],
-	["kneter", "Kneter", ["glaetten", "ebnen", "heben", "senken", "faerben"]],
-	["greifer", "Greifer", ["versetzen", "kopieren", "stempel", "fahrzeug"]],
-	["einrichter", "Einrichter", ["moebel"]]]
+	["kneten", "Kneten", ["strang", "heben", "senken", "ebnen", "glaetten", "graben", "tunnel"]],
+	["haus", "Haus", ["kuppel_tuer", "kuppel", "haus", "zelt", "turm", "wendel"]],
+	["formen", "Formen", ["saeule", "pilz", "kegel", "kugel", "schale", "platte"]],
+	["wand", "Wand", ["wand", "bogenwand", "ring", "zinnen", "tor", "zaun"]],
+	["weg", "Weg", ["bruecke", "treppe", "rampe", "weg", "roehre", "rutsche"]],
+	["aendern", "Ändern", ["tuer", "fenster", "loch", "kappen", "faerben", "versetzen", "kopieren", "stempel", "fahrzeug"]],
+	["moebel", "Möbel", ["moebel"]]]
+## Welchen Kopf die Pistole dabei trägt (Spieler._kopfnetz)
+const KOPF := {"strang": 0, "weg": 0, "zaun": 0, "wand": 2, "bogenwand": 2, "ring": 2, "zinnen": 2, "tor": 2, "bruecke": 3, "rampe": 3, "treppe": 3, "platte": 3, "turm": 4, "wendel": 4, "saeule": 4, "pilz": 4, "kegel": 4, "roehre": 5, "rutsche": 5, "tunnel": 5, "graben": 5, "tuer": 6, "fenster": 6, "loch": 6, "kappen": 6, "glaetten": 7, "ebnen": 7, "heben": 7, "senken": 7, "faerben": 7, "versetzen": 8, "kopieren": 8, "stempel": 8, "fahrzeug": 8, "moebel": 9}
 const FUNK := {
-	"strang": ["Strang", "Halten und frei in die Luft malen", MALEN], "weg": ["Weg", "Halten und eine glatte Straße ziehen", MALEN], "zaun": ["Zaun", "Halten und eine niedrige Mauer ziehen", MALEN],
-	"kuppel": ["Kuppel", "Drücken, ziehen, loslassen", PUNKT], "kuppel_tuer": ["Kuppel mit Tür", "Drücken, ziehen, loslassen", PUNKT], "haus": ["Rundhaus", "Mit Dach, Tür und zwei Fenstern", PUNKT], "zelt": ["Zelt", "Spitzes Dach bis zum Boden, mit Eingang", PUNKT], "schale": ["Schale", "Halbe Kugel, oben offen", PUNKT], "kugel": ["Kugel", "Voll und rund", PUNKT],
+	"strang": ["Strang", "Halten und frei in die Luft malen", MALEN], "weg": ["Straße", "Halten und eine glatte Straße ziehen", MALEN], "zaun": ["Zaun", "Halten und eine niedrige Mauer ziehen", MALEN],
+	"kuppel": ["Kuppel", "Drücken, ziehen, loslassen", PUNKT], "kuppel_tuer": ["Iglu", "Drücken, ziehen, loslassen", PUNKT], "haus": ["Rundhaus", "Mit Dach, Tür und zwei Fenstern", PUNKT], "zelt": ["Zelt", "Spitzes Dach bis zum Boden, mit Eingang", PUNKT], "schale": ["Schale", "Halbe Kugel, oben offen", PUNKT], "kugel": ["Kugel", "Voll und rund", PUNKT],
 	"wand": ["Wand", "Von hier bis dort ziehen, Enden rasten ein", LINIE], "bogenwand": ["Bogenwand", "Von hier bis dort ziehen, sie wölbt sich nach außen", LINIE], "ring": ["Ringmauer", "Mitte antippen und nach außen ziehen", PUNKT], "zinnen": ["Zinnenmauer", "Wie die Wand, mit runden Zinnen", LINIE], "tor": ["Torbogen", "Von Pfeiler zu Pfeiler ziehen", LINIE],
 	"bruecke": ["Brücke", "Von deinen Füßen bis zum Ziel", FUSS], "rampe": ["Rampe", "Gerade von deinen Füßen bis zum Ziel", FUSS], "treppe": ["Treppe", "Stufen von deinen Füßen bis zum Ziel", FUSS], "platte": ["Platte", "Runder Boden, auch hoch in der Luft", PUNKT],
 	"turm": ["Turm", "Drücken und nach oben schauen", PUNKT], "wendel": ["Wendeltreppe", "Drücken und nach oben schauen", PUNKT], "saeule": ["Säule", "Drücken und nach oben schauen", PUNKT], "pilz": ["Pilz", "Dach auf einem Stiel", PUNKT], "kegel": ["Kegel", "Spitzer Berg, gut als Dach", PUNKT],
@@ -50,7 +50,7 @@ var netz := MeshInstance3D.new()
 var rahm := MeshInstance3D.new()
 var mat := ShaderMaterial.new()
 var rmat := ShaderMaterial.new()
-var wahl := {}                    # Aufsatz -> Nummer der Funktion
+var wahl := {}                    # Gruppe -> Nummer der Funktion
 var mass := {}                    # Funktion -> eingestellte Maße
 var dreh := 0.0                   # von Hand dazugedreht
 var enden: Array[Vector3] = []    # Wandenden, an denen die nächste Wand einrastet
@@ -133,13 +133,15 @@ func _nz(k: String, mach: Callable) -> Mesh:
 
 # ---------- Auswahl ----------
 func waffe() -> Array: return WAFFEN[g.form]
+func kopf() -> int: return KOPF.get(form(), 1)
 func arten() -> Array: return WAFFEN[g.form][2]
 func form() -> String: var L := arten(); return L[wahl.get(g.form, 0) % L.size()]
+func funk_in(i: int) -> String: return WAFFEN[i][2][wahl.get(i, 0) % WAFFEN[i][2].size()]
 func art() -> int: return FUNK[form()][2]
 func name_() -> String: return FUNK[form()][0]
 func info_() -> String: return FUNK[form()][1] if not g.hand() else info_hand()
 ## Dasselbe für die Finger
-const HANDINFO := {"strang": "Sprühen halten und umschauen", "loch": "Tipp an, was weg soll", "kappen": "Tipp an, ab wo es weg soll", "graben": "Tipp an, wo gegraben wird, dann zieh an den Enden", "versetzen": "Tipp dein Bauwerk an, dann den neuen Platz", "kopieren": "Tipp dein Bauwerk an", "stempel": "Tipp an, wo die Kopie stehen soll", "fahrzeug": "Tipp dein Bauwerk an, dann rollt es"}
+const HANDINFO := {"strang": "Sprühen halten und umschauen", "stempel": "Tipp an, wo die Kopie stehen soll", "loch": "Tipp an, was weg soll", "kappen": "Tipp an, ab wo es weg soll", "graben": "Tipp an, wo gegraben wird, dann zieh an den Enden", "versetzen": "Tipp dein Bauwerk an", "kopieren": "Tipp dein Bauwerk an", "fahrzeug": "Tipp dein Bauwerk an, dann rollt es"}
 func info_hand(f := form()) -> String:
 	if HANDINFO.has(f): return HANDINFO[f]
 	return {MALEN: "Ziehen halten und umschauen", PUNKT: "Tipp an, wo es stehen soll", LINIE: "Tipp an, wo es stehen soll, dann zieh an den Enden", FUSS: "Tipp an, bis wohin es gehen soll", LOCH: "Tipp auf eine Wand", BOHR: "Tipp auf einen Berg", PINSEL: "Finger drauflegen und wischen", MOEBEL: "Tipp an, wo es stehen soll"}[FUNK[f][2]]
@@ -149,7 +151,6 @@ func waehle(id: String) -> bool:
 		var j: int = WAFFEN[i][2].find(id)
 		if j >= 0: aus(); g.form = i; wahl[i] = j; dreh = 0.0; return true
 	return false
-func wechsel(d: int) -> void: aus(); wahl[g.form] = wrapi(wahl.get(g.form, 0) + d, 0, arten().size()); dreh = 0.0
 func aus() -> void: netz.visible = false; rahm.visible = false; text = ""; start = null; plan = {}; fest = {}; _key = ""; _zog = false
 func masz(f: String, k: String) -> float: return mass.get(f, {}).get(k, MASS[f][k][0])
 func _setz(f: String, k: String, x: float) -> float:
@@ -256,7 +257,9 @@ func schritt(dt: float, a: Vector3, r: Vector3) -> void:
 		_: _setzen(f, ar, a, r, halt)
 func _setzen(f: String, ar: int, a: Vector3, r: Vector3, halt: bool) -> void:
 	if f == "stempel" and g.vorlagen.is_empty(): text = "Kopiere zuerst ein Bauwerk"; ok = false; return
-	var z: Variant = g.ziel if g.ziel != null else g._unten(a, r); var sofort := ar == MOEBEL or f == "stempel" or f == "versetzen"
+	var z: Variant = g.ziel if g.ziel != null else g._unten(a, r)
+	if z == null and halt and g.hand() and g.hd.zeig == null and not ar in [LOCH, BOHR]: z = g.hd.voraus()      # in den Himmel geschaut: einfach vor die Füße
+	var sofort := ar == MOEBEL or f == "stempel" or f == "versetzen"
 	if halt and sofort and not _los_: halt = false
 	if halt and start == null and not sofort:
 		if ar == FUSS: start = g._fuss(r)
@@ -640,7 +643,7 @@ func _greife() -> void:
 	for e: Dictionary in g.de.moebel.duplicate():      # Möbel darin kommen mit
 		var d: Vector3 = e.p - m; if Vector2(d.x, d.z).length() < R - .6 and d.y > -.5 and d.y < v.h * Welt.V: last.sachen.append([e.art, e.m, d, e.d]); e.n.queue_free(); g.de.moebel.erase(e)
 	g.licht_p = g.licht_p.filter(func(q: Vector3) -> bool: return Vector2(q.x - m.x, q.z - m.z).length() > R or absf(q.y - m.y) > v.h * Welt.V + 1)
-	w.entferne(v); Sfx.play("plopp", -2, .6); g.brumm(40); g.hud.sage("Aufgenommen. Such einen neuen Platz")
+	w.entferne(v); Sfx.play("plopp", -2, .6); g.brumm(40); g.hud.sage("Aufgenommen. Such einen neuen Platz" if not g.hand() else "Aufgenommen. Schieb es an den neuen Platz")
 	for i in 24: var a := randf() * TAU; g.funke(m + Vector3(cos(a) * R, .3, sin(a) * R), Vector3(cos(a), 3, sin(a)), v.haupt, .7)
 func _lege() -> void:
 	var n := w.stemple(last, plan.p, plan.viertel, {}, true); if n < 10: g.hud.sage("Hier ist kein Platz"); Sfx.play("nein", -6); return

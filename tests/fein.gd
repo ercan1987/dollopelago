@@ -22,8 +22,11 @@ func _ready() -> void:
 	for e: Dictionary in g.de.dinge: if absf(e.p.x + 5) < 13 and absf(e.p.z - 4) < 10: e.weg = 999.0; e.k = 0.0; g.de.setze(e)
 	g.hud.sage("Hallo, eine Meldung"); await warte(.3); soll("Meldungen sind zu sehen", g.hud.sag_ort.size.x > 50)
 	# Auswahl
-	soll("Alle zehn Aufsätze da", range(10).all(func(i: int) -> bool: return g.form_da(i)))
-	taste(KEY_2); soll("Taste 2: Kuppelkanone", g.fo.form() == "kuppel"); taste(KEY_2); soll("Noch mal 2: nächste Funktion", g.fo.form() == "kuppel_tuer"); taste(KEY_Q); soll("Q: Rundhaus", g.fo.form() == "haus"); taste(KEY_Q, true); taste(KEY_Q, true); soll("Umschalt Q: zurück", g.fo.form() == "kuppel")
+	soll("Alle sieben Gruppen da", range(Former.WAFFEN.size()).all(func(i: int) -> bool: return g.form_da(i)))
+	taste(KEY_2); soll("Taste 2: Iglu", g.fo.form() == "kuppel_tuer"); taste(KEY_2); soll("Noch mal 2: nächste Form", g.fo.form() == "kuppel"); rad(false); soll("Rad: Rundhaus", g.fo.form() == "haus"); rad(true); soll("Rad zurück: Kuppel", g.fo.form() == "kuppel"); await warte(.2); await bild("reihe")
+	taste(KEY_7); rad(false); rad(false); soll("Taste 7 und Rad: Hocker", g.fo.form() == "moebel" and g.moebel_i == 2); await warte(.1); await bild("moebel"); var m0 := g.mat; taste(KEY_T); soll("T wechselt den Stoff", g.mat != m0); await warte(.1); await bild("stoffe")
+	taste(KEY_Q); soll("Q zeigt alles", g.stand == "kiste"); await warte(.1); await bild("auswahl"); var da := g.hud._kn.keys(); var fehlt := Former.FUNK.keys().filter(func(f: String) -> bool: return not "kw" + f in da and not f in ["moebel", "stempel"]); soll("Alle Werkzeuge stehen darin %s" % [fehlt], fehlt.is_empty())
+	g.hud.tippe((g.hud._kn.kwpilz as Rect2).get_center()); soll("Klick nimmt den Pilz und schließt", g.fo.form() == "pilz" and g.stand == "spiel"); taste(KEY_Q); await warte(.1); g.hud.tippe((g.hud._kn["kt%d" % Welt.GUMMI] as Rect2).get_center()); soll("Klick nimmt den Stoff", g.mat == Welt.GUMMI and g.stand == "spiel")
 	var alle := true; for f: String in Former.FUNK: g.werkzeug(f); alle = alle and g.fo.form() == f and g.fo.info_() != ""
 	soll("Jede der %d Funktionen ist erreichbar" % Former.FUNK.size(), alle)
 	# Feinbau: Kuppel
@@ -34,6 +37,7 @@ func _ready() -> void:
 	taste(KEY_RIGHT); taste(KEY_RIGHT); taste(KEY_UP); soll("Pfeile schieben", Vector2(g.fo.fest.a.x - p0.x, g.fo.fest.a.z - p0.z).length() > .3); taste(KEY_UP, true); soll("Umschalt Pfeil hebt", g.fo.fest.v > .1); taste(KEY_DOWN, true); await warte(.1); await bild("fein2")
 	var ende: Vector3 = g.fo.fest.a; var R: float = g.fo.fest.r; var H: float = g.fo.fest.h; await klick(); await fertig(); soll("Klick baut genau dort", g.fo.fest.is_empty() and gebautes(ende + Vector3(0, R * H, 0))); await bild("fein3")
 	g.werkzeug("wand"); g.mat = Welt.BETON; await hin(Vector3(0, 0, 9)); schau(Vector3(-4, 6.4, 11)); await warte(.2); await klick(); soll("Wand steht zur Einstellung", g.fo.fest.has("b")); var l0: float = g.fo.fest.a.distance_to(g.fo.fest.b); rad(true); rad(true); soll("Rad: länger", g.fo.fest.a.distance_to(g.fo.fest.b) > l0 + .6); taste(KEY_R); await warte(.1); await bild("fein4")
+	var wo: Vector3 = g.fo.fest.a; taste(KEY_4); soll("Im Feinbau wechselt die Taste die Form am selben Platz", g.fo.form() == "bogenwand" and g.fo.fest.get("a", Vector3.ZERO).distance_to(wo) < .01)
 	g.saugen = true; await warte(.1); soll("Rechts verwirft", g.fo.fest.is_empty() and not g.saugen and g.jobs.is_empty())
 	# jede Funktion mit Feinbau: alle Regler einmal rauf und runter, dann bauen
 	await hin(Vector3(0, 0, 4)); var gut := true

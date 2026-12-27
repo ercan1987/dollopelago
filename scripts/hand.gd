@@ -19,6 +19,7 @@ var _such := 0.0                   # ein Tipp auf ein Bauwerk wartet, bis es erk
 var _fern := 0.0
 var _zwei := {}
 var _takt := 0
+var schwenk: Variant = null       # dorthin dreht sich der Blick von selbst, bis man selbst wischt
 
 func hat(art: String) -> bool:
 	return F.values().any(func(f: Dictionary) -> bool: return f.art == art)
@@ -35,6 +36,7 @@ func los() -> void:
 	_rest = 0
 	_wisch = Vector2.ZERO
 	_zwei = {}
+	schwenk = null
 	g.stick = Vector2.ZERO
 	g.spruehen = false
 	g.saugen = false
@@ -70,6 +72,16 @@ func runter(i: int, p: Vector2) -> void:
 			f.art = k
 		"": _in_die_welt(i, f)
 		_:
+			var pu := g.hud.pult
+			if k.begins_with("fa") or k == "stoffe" or k == "masse":      # Gruppe antippen klappt auf. Hochschieben und loslassen wählt in einem Zug
+				f.art = "wahl"
+				f.n = k
+				f.zu = pu.offen == pu.klappe(k)
+				pu.offen = pu.klappe(k)
+				Sfx.play("klick", -6)
+				g.brumm(8)
+				F[i] = f
+				return
 			g.hud.tippe(p)
 			g.brumm(8)
 			if k.left(3) in ["fe-", "fe+", "mo-", "mo+"]:
@@ -79,6 +91,7 @@ func runter(i: int, p: Vector2) -> void:
 	F[i] = f
 	_pedal()
 func _in_die_welt(i: int, f: Dictionary) -> void:
+	g.hud.pult.offen = -1
 	var fest := not g.fo.fest.is_empty()
 	var da := _welt()
 	if fest and da.is_empty() and hat("stick"):      # zwei Finger fast zugleich auf dem Stück sind ein Griff, kein Laufen
@@ -124,7 +137,8 @@ func ziehe(i: int, p: Vector2, rel: Vector2) -> void:
 		"spr", "sau": _wisch += rel * .8
 		"halt": zeig = p
 		"stueck":
-			if f.zog: schiebe(f.griff, p)
+			if f.zog and f.griff.teil in ["g", "h", "d"]: _dehne(f.griff, p)
+			elif f.zog: schiebe(f.griff, p)
 		"wieder":
 			if p.distance_to(f.o) > 40: f.art = "nichts"
 func hoch(i: int) -> void:
@@ -143,6 +157,12 @@ func hoch(i: int) -> void:
 			_rest = 2
 		"blick":
 			if not f.zog: tipp(f.p)
+		"stueck":
+			if not f.zog and f.griff.teil == "d": g.fo.stell("d", 1 if g.fo.art() in [Former.DING, Former.MOEBEL] else 3)      # antippen dreht ein Stück weiter
+		"wahl":
+			var k := g.hud.knopf_bei(f.p)
+			if k.left(2) in ["kw", "km", "kt"]: g.hud.tippe(f.p)
+			elif f.zu: g.hud.pult.offen = -1
 		"zwei":
 			_zwei = {}
 			for j: int in F: if F[j].art == "zwei": F[j].art = "blick"
@@ -224,6 +244,12 @@ func schritt(dt: float) -> void:
 		if alt < .5 and _fern >= .5: g.hud.sage("Zu weit weg. Geh näher ran")
 	elif not g.saugen: _fern = 0.0
 	g.sp.weg = not g.fo.fest.is_empty()
+	if g.sp.weg: g.sp.stoer = g.wagen().map(func(f: Fahrzeug) -> Vector3: return f.position + Vector3(0, 1.4, 0))
+	g.sp.tiefer = 1.0 if g.hud.pult.offen >= 0 else 0.0
+	# Aufgenommenes steht sofort zum Verschieben da, wo es war
+	if g.fo.last and not g.fo.last.has("steht") and g.fo.fest.is_empty() and not g.spruehen and _puls <= 0 and _such <= 0 and g.jobs.is_empty():
+		g.fo.last.steht = true
+		if stell_hin({"a": g.fo.last.von}): g.fo.fest.d = 0.0
 	# Die Pistole zeigt dorthin, wo der Finger ist
 	var r := g.sp.cam.global_basis.inverse() * strahl(g.sp.blick())
 	var soll := Vector3(asin(clampf(r.y, -1, 1)), atan2(-r.x, -r.z), 0) * .75
@@ -232,6 +258,11 @@ func schritt(dt: float) -> void:
 func _umsehen(dt: float) -> void:
 	var s := g.hud.size
 	var stufe: float = [.7, 1.0, 1.45][g.einst.blick] * (.88 if s.y > s.x else 1.0)
+	if schwenk != null:
+		var zu: Vector3 = schwenk - g.sp.position
+		var w := wrapf(atan2(-zu.x, -zu.z) - g.sp.dreh, -PI, PI)
+		if absf(w) < .05 or _wisch != Vector2.ZERO: schwenk = null
+		else: g.sp.schaue(Vector2(-w * minf(1, dt * 7), 0))
 	if _wisch != Vector2.ZERO:
 		var k := lerpf(.0042, .0118, smoothstep(140, 1500, _wisch.length() / maxf(dt, .004)))
 		g.sp.schaue(_wisch * Vector2(1, .8) * k * stufe)
@@ -290,6 +321,66 @@ func _kante(p: Vector2) -> Kante:
 			b = k
 	return b
 
+# ---------- Sofort hinstellen ----------
+## Ein guter Platz vor dem Spieler: dort, wo er hinschaut, sonst ein paar Schritte voraus
+func voraus() -> Variant:
+	var fo := g.fo
+	var ar := fo.art()
+	var a := g.sp.auge()
+	var r := g.sp.blick()
+	var ich := g.sp.position
+	var z: Variant = g.w.strahl(a, r, 12.0)
+	if ar == Former.LOCH or ar == Former.BOHR:
+		if z != null and fo.form() in ["tuer", "fenster"] and absf(g.w.normale(z).y) > .8: return null
+		return z
+	var weit := 3.0 if ar == Former.MOEBEL else 8.0 if ar == Former.FUSS else 5.5
+	if z != null:
+		var l := Vector2(z.x - ich.x, z.z - ich.z).length()
+		if l > (4.0 if ar == Former.FUSS else 2.2) and l < (6.0 if ar == Former.MOEBEL else 11.0) and g.w.normale(z).y > .5: return z
+	var v := Vector3(r.x, 0, r.z).normalized()
+	for k: float in [1.0, .75, .5]:
+		var p := ich + v * weit * k
+		p.y = fo._grund(p.x, p.z, ich.y + 1.0)
+		if p.y > Welt.WASSER - .4 or k == .5: return Vector3(p.x, maxf(p.y, Welt.WASSER), p.z)
+	return null
+## Das gewählte Teil steht sofort da. Stand schon eins zur Einstellung (alt), nimmt es dessen Platz ein
+func stell_hin(alt := {}, af := "") -> bool:
+	var fo := g.fo
+	var f := fo.form()
+	var ar := fo.art()
+	if not fo.fein or g.sp.faehrt or ar in [Former.MALEN, Former.PINSEL]: return false
+	if ar == Former.DING and not (f == "stempel" and g.vorlagen.size() or f == "versetzen" and fo.last): return false
+	var z: Variant = null
+	if alt: z = alt.a if not alt.has("b") else alt.b if ar == Former.FUSS else (alt.a + alt.b) * .5
+	if alt and alt.has("n") and ar != Former.LOCH: z = Vector3(z.x, fo._grund(z.x, z.z, z.y - 1.0), z.z)
+	if alt and ar == Former.LOCH and not alt.has("n"): z = null
+	if z == null: z = voraus()
+	if z == null: return false
+	if not Spiel.werk and g.lager.get(g.mat, 0) < 60:      # der Stoff ist alle: nimm den, von dem am meisten da ist
+		var best := g.mat
+		for m: int in g.lager: if g.lager[m] > g.lager.get(best, 0): best = m
+		if best != g.mat and g.lager[best] >= 60:
+			g.mat = best
+			g.hud.sage("%s genommen, der andere Stoff ist leer" % Welt.NAME[best])
+	else: g.hud._sag_t = minf(g.hud._sag_t, .2)
+	var a := g.sp.auge()
+	g.ziel = z
+	fo.start = null
+	fo._gefangen = false
+	var p := fo._ziele(f, ar, z, a, (z - a).normalized())
+	if p.is_empty() or p.has("nein"): return false
+	var war: int = Former.FUNK[af][2] if af != "" else -1
+	if alt and war == ar:      # gleiche Art: Platz, Richtung und Größe bleiben
+		for k: String in ["a", "b", "y", "rast", "v", "n"]: if alt.has(k) and p.has(k): p[k] = alt[k]
+		if alt.has("d") and p.has("d") and (ar != Former.PUNKT or f in Former.RICHTUNG and af in Former.RICHTUNG): p.d = alt.d
+		if alt.has("r") and p.has("r") and Former.MASS.get(f, {}).has("r"): p.r = clampf(alt.r, Former.MASS[f].r[1], Former.MASS[f].r[2])
+	if ar == Former.PUNKT and p.has("r"): p.um = f in ["kuppel", "kuppel_tuer", "haus", "zelt", "ring"] and Vector2(p.a.x - g.sp.position.x, p.a.z - g.sp.position.z).length() < p.r - 1.0
+	fo.fest = p
+	fo._key = ""
+	fo.plan = {}
+	fo._fest_da()
+	return true
+
 # ---------- Das Stück anfassen ----------
 ## Griffe des festgesetzten Stücks: Mitte und bei langen Teilen die Enden
 func griffe() -> Array:
@@ -319,10 +410,62 @@ func griffe_da() -> Array:
 		elif not feld.has_point(p) or g.hud.knopf_bei(p) != "": continue
 		o.append([e[0], p, wahr])
 	if o.size() == 3 and (o[0][1] as Vector2).distance_to(o[1][1]) < 120: o = [o[2]]      # zu dicht beieinander: nur schieben
+	if o.is_empty() or o[-1][0] != "m": return o
+	# Rechts am Teil: Breite. Darüber: Höhe. Links: drehen
+	var fo := g.fo
+	var q := fo.fest
+	var m: Vector2 = o[-1][1]
+	var M: Dictionary = Former.MASS.get(fo.form(), {})
+	var pm := _pro_punkt(q.a if not q.has("b") else (q.a + q.b) * .5)
+	var br := clampf(q.get("r", 1.0) / pm, 74, 150)
+	var L := []
+	if M.has("r") and not q.has("b"): L.append(["g", m + Vector2(br, 0)])
+	if M.has("h"): L.append(["h", m - Vector2(0, clampf(_hoehe(q) / pm, 74, 140))])
+	if "d" in fo.regler() and not q.has("b"): L.append(["d", m - Vector2(br, 0)])
+	for e: Array in L:
+		var p: Vector2 = e[1]
+		p = p.clamp(feld.position, feld.end)
+		if feld.has_point(p) and g.hud.knopf_bei(p) == "" and p.distance_to(m) > 52: o.append([e[0], p, p])
 	return o
+## Wie viele Meter ein Punkt auf dem Schirm an dieser Stelle breit ist
+func _pro_punkt(o: Vector3) -> float:
+	var c := g.sp.cam
+	return maxf(1.0, (o - c.global_position).dot(-c.global_basis.z)) * tan(deg_to_rad(c.fov) / 2) / (g.hud.size.y / 2)
+func _hoehe(q: Dictionary) -> float: return q.get("h", 1.0) * (q.get("r", 1.0) if g.fo.form() in ["kuppel", "kuppel_tuer"] else 1.0)
+## An einem Griff ziehen: breiter, höher oder drehen
+func _dehne(gr: Dictionary, p: Vector2) -> void:
+	var fo := g.fo
+	var q := fo.fest
+	var f := fo.form()
+	if q.is_empty(): return
+	if not gr.has("von"):
+		gr.von = p
+		gr.r0 = q.get("r", 1.0)
+		gr.h0 = q.get("h", 1.0)
+		gr.st = 0
+		gr.pm = _pro_punkt(q.a)
+		for e: Array in griffe_da(): if e[0] == "m": gr.mitte = e[1]
+	match gr.teil:
+		"g":
+			var m: Vector2 = gr.get("mitte", gr.von - Vector2(80, 0))
+			var neu := fo._setz(f, "r", snappedf(gr.r0 * maxf(.2, (p.x - m.x) / maxf(30, gr.von.x - m.x)), .1))
+			if neu != q.r:
+				q.r = neu
+				fo._key = ""
+		"h":
+			var neu := fo._setz(f, "h", snappedf(gr.h0 + (gr.von.y - p.y) * gr.pm * 1.3 / (gr.r0 if f in ["kuppel", "kuppel_tuer"] else 1.0), .1))
+			if neu != q.h:
+				q.h = neu
+				fo._key = ""
+		"d":
+			var st := roundi((p.x - gr.von.x) / (52.0 if fo.art() == Former.DING else 34.0 if fo.art() == Former.MOEBEL else 22.0))
+			if st != gr.st:
+				fo.stell("d", st - int(gr.st))
+				gr.st = st
+				g.brumm(6)
 func fass(p: Vector2) -> Dictionary:
 	var best := {}
-	var bd := 50.0
+	var bd := 46.0
 	for e: Array in griffe_da():
 		var d := p.distance_to(e[1])
 		if d < bd:

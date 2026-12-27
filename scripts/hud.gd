@@ -13,6 +13,7 @@ var _sag_t := 0.0
 var _plus: Array = []
 var neu_form := 0.0
 var funk_t := 99.0                 # seit wann die Funktionsleiste offen ist
+var stoff_t := 9.0                 # seit dem letzten Wechsel des Stoffs: dann stehen am Rechner kurz alle da
 var fein_t := 0.0
 var _pok := ""
 var _pok_t := 0.0
@@ -33,36 +34,37 @@ func _ready() -> void:
 func sage(s: String) -> void: _sag = s; _sag_t = 3.4
 func plus(a: String) -> void: _plus.append([a, 0.0]); sage({"pilz": "Leuchtpilz!", "saft": "Blubberbeere!", "glut": "Glutstein! Heiß!", "honig": "Honig!", "watte": "Wolkenwatte! Määh!"}[a] + " Ab damit in den Mischer")
 func _process(dt: float) -> void:
-	_sag_t -= dt; neu_t += dt; blitz = maxf(0, blitz - dt * 1.4); neu_form -= dt; funk_t += dt; fein_t += dt; _pok_t -= dt; _fu_t -= dt; vorhang = maxf(0, vorhang - dt * 1.6); treffer = maxf(0, treffer - dt * 1.8); if vorhang <= 0: vorhang_t = "Gute Reise!"
+	_sag_t -= dt; neu_t += dt; blitz = maxf(0, blitz - dt * 1.4); neu_form -= dt; funk_t += dt; fein_t += dt; stoff_t += dt; _pok_t -= dt; _fu_t -= dt; vorhang = maxf(0, vorhang - dt * 1.6); treffer = maxf(0, treffer - dt * 1.8); if vorhang <= 0: vorhang_t = "Gute Reise!"
 	_bild += 1
 	if _bild % 2 and g._lupe <= .024: return      # 30 Bilder je Sekunde reichen der Anzeige
 	queue_redraw(); ruhig.visible = g.stand == "spiel"; if not ruhig.visible: _rk = 0; return
 	if g.hand(): pult.schritt(dt * 2)
 	var k := _schluessel(); if k != _rk: _rk = k; ruhig.queue_redraw()
-## Aufsätze, Stoffe, Knöpfe und Karten ändern sich selten. Sie liegen auf einer eigenen Schicht und werden nur neu gemalt, wenn sich etwas daran ändert
+## Werkzeuge, Stoffe, Knöpfe und Karten ändern sich selten. Sie liegen auf einer eigenen Schicht und werden nur neu gemalt, wenn sich etwas daran ändert
 var ruhig := Control.new()
 var _rk := 0
 var _kn_r := {}
 func _schluessel() -> int:
 	var fo := g.fo; var n := g.nacht_; var x := g.texte()
-	return hash([size, x.wer, x.t, x.tipp, int(x.k * 200), minf(1, neu_t * 2), g.form, fo.wahl.get(g.form, 0), funk_t < 6.0, fo.fein, fo.fest.is_empty(), fo.last.is_empty(), fo.mass, g.mat, g.lager, g.vorlage_i, g.vorlagen.size(), g.moebel_i, g.saugen, g.spruehen, n.visier != null, g.sp.faehrt != null, g._nah, g._nah_f != null, g.rennen.an, g.w.rueck.size() > 0, Sfx.on, g.einst, int(g.t * 15) if neu_form > 0 else 0, n.visible, n.stufe, n.satt, n.murmeln, n.ecken, n.eckig, n.laeuft, n.warnt(), int(g.tageszeit), int(n.leben), g.besuch, pult.schluessel() if g.hand() else []])
+	return hash([size, x.wer, x.t, x.tipp, int(x.k * 200), minf(1, neu_t * 2), g.form, fo.wahl.get(g.form, 0), funk_t < 6.0, stoff_t < 2.5, fo.fein, fo.fest.is_empty(), fo.last.is_empty(), fo.mass, g.mat, g.lager, g.vorlage_i, g.vorlagen.size(), g.moebel_i, g.saugen, g.spruehen, n.visier != null, g.sp.faehrt != null, g._nah, g._nah_f != null, g.rennen.an, g.w.rueck.size() > 0, Sfx.on, g.einst, int(g.t * 15) if neu_form > 0 else 0, n.visible, n.stufe, n.satt, n.murmeln, n.ecken, n.eckig, n.laeuft, n.warnt(), int(g.tageszeit), int(n.leben), g.besuch, pult.schluessel() if g.hand() else []])
 func _ruhig_malen() -> void:
 	if g.stand != "spiel": return
 	var alt := _kn; _kn = {}; _zi = ruhig; var a := flaeche(); var hoch := size.x < size.y; var x := g.texte()
 	if g.hand(): pult.ruhig(a, hoch, x); _texte_raus(); _zi = self; _kn_r = _kn; _kn = alt; return
-	_auftrag(a, x); _klecks(a, hoch); _formen(a, hoch); if (not g.sp.faehrt or not hoch) and g.fo.fest.is_empty(): _vorrat(a, hoch)
+	_auftrag(a, x); _klecks(a, hoch); _formen(a, hoch)
 	var m := Vector2(a.end.x - 28, a.position.y + 28); _kn["ton"] = Rect2(m - Vector2.ONE * 24, Vector2.ONE * 48); kreis(m, 19, Color(TIN, .75)); zei("ton_an" if Sfx.on else "ton_aus", m, 12, HELL); var bu := m + Vector2(0, 48); _kn["buch"] = Rect2(bu - Vector2.ONE * 24, Vector2.ONE * 48); kreis(bu, 19, Color(TIN, .75)); _stern(bu, 11, GELB)
+	if g.w.rueck.size() and g.fo.fest.is_empty(): var zu := bu + Vector2(0, 48); _kn["zurueck"] = Rect2(zu - Vector2.ONE * 24, Vector2.ONE * 48); kreis(zu, 19, Color(TIN, .75)); zei("zurueck", zu, 17, HELL); kreis(zu + Vector2(-15, 13), 8, TIN); tx(text, zu + Vector2(-23, 17), "Z", 11, HELL, HORIZONTAL_ALIGNMENT_CENTER, 16)
 	var L := []; if g._nah: L.append(["misch", "E: Mischen", GELB])
 	if g.sp.faehrt: L.append(["steig", "F: Aussteigen", HELL])
 	elif g._nah_f: L.append(["steig", "F: Einsteigen", Color("9fe0c8")])
 	if g.sp.faehrt:      # beim Fahren am Rand, damit die Sicht frei bleibt
-		var y := maxf(a.position.y + 108, _kl.end.y + 10 if _kl.size.x and _kl.end.x > a.end.x - 130 else 0.0)
+		var y := maxf(a.position.y + (108 if g.w.rueck.is_empty() else 156), _kl.end.y + 10 if _kl.size.x and _kl.end.x > a.end.x - 130 else 0.0)
 		for e: Array in L: var b := breit(fett, e[1], 15) + 30; _knopf(e[0], Rect2(a.end.x - b - 8, y, b, 38), e[1], e[2], 15); y += 48
 	else:
 		var bs := 0.0
 		for e: Array in L: bs += breit(fett, e[1], 18) + 44
 		var bx := size.x / 2 - bs / 2
-		for e: Array in L: var b := breit(fett, e[1], 18) + 36; _knopf(e[0], Rect2(bx, a.end.y - 158 - (18 if _wahl() else 0) - (50 if _wahl() and g.fo.arten().size() > 1 else 0), b, 46), e[1], e[2], 18); bx += b + 8
+		for e: Array in L: var b := breit(fett, e[1], 18) + 36; _knopf(e[0], Rect2(bx, a.end.y - (238 if _wahl() else 90), b, 46), e[1], e[2], 18); bx += b + 8
 	_texte_raus(); _zi = self; _kn_r = _kn; _kn = alt
 func gr() -> float: return 1.22 if g.einst.gross else 1.0
 func pokal(n: String) -> void: _pok = n; _pok_t = 4.0
@@ -78,8 +80,8 @@ static var _orte := {}
 static func zeichen_orte() -> Dictionary:
 	if _orte: return _orte
 	var P := []
-	for y in 8: for x in 8: if x > 1 or y > 1: P.append(Vector2(x, y) * 128)
-	var G: Array = Former.FUNK.keys() + ["stern", "ton_an", "ton_aus", "zurueck", "regler", "helm", "uhr", "saugen", "hopp", "haken", "kiste"]
+	for y in 10: for x in 8: if x > 1 or y > 1: P.append(Vector2(x, y) * 128)
+	var G: Array = Former.FUNK.keys() + ["stern", "ton_an", "ton_aus", "zurueck", "regler", "helm", "uhr", "saugen", "hopp", "haken"] + Moebel.ARTEN.map(func(e: Array) -> String: return "mo_" + e[0])
 	for i in G.size(): _orte[G[i]] = Rect2(P[i], Vector2(128, 128))
 	for i in KLEIN.size(): _orte[KLEIN[i]] = Rect2(P[G.size() + i / 4] + Vector2(i % 2, (i / 2) % 2) * 64, Vector2(64, 64))
 	return _orte
@@ -112,7 +114,7 @@ func _draw() -> void:
 			"titel": _titel(a, hoch)
 			"misch": _mischer(a, hoch)
 			"buch": _buch(a, hoch)
-			"kiste": pult.kiste(a, hoch)
+			"kiste": pult.palette(a)
 			"lern": pult.lern(a, hoch)
 		_texte_raus(); return
 	_kn.merge(_kn_r); var x := g.texte(); _blasen(); _wegweiser(a, x); _rotpfeil(a); if g.hand(): pult.lebendig(a)
@@ -131,15 +133,15 @@ func _draw() -> void:
 var sag_ort := Rect2()             # wo die Meldung zuletzt wirklich gemalt wurde, für die Tests
 func _meldung(a: Rect2, hoch: bool) -> void:
 	sag_ort = Rect2(); if _sag_t <= 0: return
-	var li := 58.0 if hoch and g.viele() and not g.sp.faehrt and not g.hand() else 0.0; var mx := size.x / 2 + li / 2; var z := 20 if not g.hand() else 17; while breit(text, _sag, z) > a.size.x - 50 - li and z > 12: z -= 1
+	var li := 0.0; var mx := size.x / 2 + li / 2; var z := 20 if not g.hand() else 17; while breit(text, _sag, z) > a.size.x - 50 - li and z > 12: z -= 1
 	var b := breit(text, _sag, z) + 34; var al := minf(1, _sag_t * 3); var y := size.y * (.36 if hoch else .34)
 	if g.hand(): y = maxf(pult.frei.position.y + 2, size.y * (.27 if hoch else .24))
 	sag_ort = Rect2(mx - b / 2, y, b, 40); kasten(sag_ort, Color(TIN, .85 * al), 20); tx(text, Vector2(mx - b / 2 + 17, y + 27), _sag, z, Color(HELL, al))
 func _knopf(n: String, r: Rect2, t: String, c: Color, z: int) -> void: _kn[n] = r.grow(6); kasten(Rect2(r.position + Vector2(0, 4), r.size), TIN, 23); kasten(r, c, 23); tx(fett, r.position + Vector2(0, r.size.y / 2 + z * .37), t, z, TIN, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 ## Sprechblasen über den Bewohnern
 func _blasen() -> void:
-	var a := flaeche(); var hoch := size.x < size.y; var spalte := g.viele() and size.y > 480 and not (g.sp.faehrt and hoch); var R := pult.frei
-	if not g.hand(): R = Rect2(a.position + Vector2(66 if spalte else 8, _kart + (14 if size.y > 480 else 62) + (62 if g.rennen.an and hoch else 44 if hoch else 0)), Vector2.ZERO); R.end = Vector2(a.end.x - (8 if hoch else 60), a.end.y - 120.0)
+	var a := flaeche(); var hoch := size.x < size.y; var R := pult.frei
+	if not g.hand(): R = Rect2(a.position + Vector2(8, _kart + (14 if size.y > 480 else 62) + (62 if g.rennen.an and hoch else 44 if hoch else 0)), Vector2.ZERO); R.end = Vector2(a.end.x - (8 if hoch else 60), a.end.y - 200.0)
 	var alt: Array[Rect2] = []; var my := size.y * (.36 if hoch else .34) if not g.hand() else maxf(R.position.y + 2, size.y * (.27 if hoch else .24))      # die Meldung in der Mitte bleibt lesbar
 	for x in g.leute:
 		if x.satz_t <= 0 or x.position.distance_to(g.sp.position) > 14: continue
@@ -160,8 +162,8 @@ func _kreuz() -> void:
 	# Was entsteht hier gerade, oder was könnte man einsaugen?
 	var s := fo.text; var gut := fo.ok; if s == "" and not g.spruehen and not (g.sp.faehrt and not g.saugen): s = g.gegenname(); gut = true
 	if s == "": return
-	var ko: int = fo.plan.get("k", 0) if fo.text != "" and gut else 0; var z := 15; var li := 62.0 if size.x < size.y and g.viele() and not g.hand() else 6.0; while breit(text, s, z) + (52 + breit(text, str(ko), z) if ko else 26.0) > size.x - li - 8 and z > 11: z -= 1
-	var b := breit(text, s, z) + 26 + (breit(text, str(ko), z) + 26 if ko else 0.0); var p := Vector2(clampf(c.x - b / 2, li, maxf(li, size.x - b - 6)), c.y + 26); kasten(Rect2(p, Vector2(b, 28)), Color(TIN if gut else Color("8f2a24"), .82), 14); tx(text, p + Vector2(13, 19), s, z, HELL)
+	var ko: int = fo.plan.get("k", 0) if fo.text != "" and gut else 0; var z := 15; var li := 6.0; while breit(text, s, z) + (52 + breit(text, str(ko), z) if ko else 26.0) > size.x - li - 8 and z > 11: z -= 1
+	var b := breit(text, s, z) + 26 + (breit(text, str(ko), z) + 26 if ko else 0.0); var p := Vector2(clampf(c.x - b / 2, li, maxf(li, size.x - b - 6)), c.y - 54 if not g.hand() and size.y < 490 else c.y + 26); kasten(Rect2(p, Vector2(b, 28)), Color(TIN if gut else Color("8f2a24"), .82), 14); tx(text, p + Vector2(13, 19), s, z, HELL)
 	if ko: var q := p + Vector2(b - 19 - breit(text, str(ko), z), 14); kreis(q, 6, Color(Welt.FARBE[g.mat])); tx(text, q + Vector2(10, 5), str(ko), z, GELB)
 ## Woher die Kanten kommen
 func _rotpfeil(a: Rect2) -> void:
@@ -174,7 +176,7 @@ func _rotpfeil(a: Rect2) -> void:
 var _kl := Rect2()
 func _klecks(a: Rect2, hoch: bool) -> void:
 	var n := g.nacht_; _kl = Rect2(); if not n.visible or not g.au.vorbei(1) or g.rennen.an: return
-	var b := 256.0; var h := 38.0; var p := a.position + Vector2(10, _kart + 12); if not hoch: p = Vector2(maxf(a.position.x + 10 + minf(a.size.x - 76, 470) + 10, a.end.x - 60 - b), a.position.y + 10); if p.x + b > a.end.x - 56: p = a.position + Vector2(66 if size.y > 480 else 10, _kart + (12 if size.y > 480 else 58))
+	var b := 256.0; var h := 38.0; var p := a.position + Vector2(10, _kart + 12); if not hoch: p = Vector2(maxf(a.position.x + 10 + minf(a.size.x - 76, 470) + 10, a.end.x - 60 - b), a.position.y + 10); if p.x + b > a.end.x - 56: p = a.position + Vector2(10, _kart + 12)
 	_kl = Rect2(p, Vector2(b, h)); kasten(Rect2(p + Vector2(0, 3), _kl.size), Color(TIN, .5), 19); kasten(_kl, HELL, 19)
 	# Uhr: gelber Bogen für den Tag, dunkler für die Nacht
 	var m := p + Vector2(20, 19); var ge := Nacht.TAG + Nacht.NACHT; var u := g.tageszeit / ge; zei("uhr", m, 13.4); var w := -PI / 2 + TAU * u; kreis(m + Vector2(cos(w), sin(w)) * 11, 4.2, KOR if n.warnt() or n.laeuft else TIN)
@@ -212,57 +214,54 @@ func _wegweiser(a: Rect2, x: Dictionary) -> void:
 func _blase(p: Vector2, r: float, c: Color, an := false) -> void:
 	if an: kreis(p, r + 5, HELL)
 	kreis(p, r + 2, TIN); kreis(p, r, c); kreis(p + Vector2(-r * .33, -r * .38), r * .22, Color(1, 1, 1, .55))
-func _vorrat(a: Rect2, hoch: bool) -> void:
+## Alle Stoffe in einer Zeile. Sie erscheinen beim Wechseln und beim Saugen
+func _vorrat(y: float, bw: float) -> void:
 	var L := g.vorrat(); if L.is_empty(): return
-	var mx := 8 if hoch else 12
-	if L.size() > mx: var i0 := clampi(L.find(g.mat) - mx / 2, 0, L.size() - mx); L = L.slice(i0, i0 + mx)      # nur die Nachbarn des gewählten Stoffs
-	var n := L.size(); var s := minf(50.0, (a.size.x - 30) / n); var rr := minf(17.0, s * .42); var x0 := size.x / 2 - (n - 1) * s / 2; var y := a.end.y - 40
+	var mx := 14; if L.size() > mx: var i0 := clampi(L.find(g.mat) - mx / 2, 0, L.size() - mx); L = L.slice(i0, i0 + mx)      # nur die Nachbarn des gewählten Stoffs
+	var n := L.size(); var s := minf(50.0, bw / n); var rr := minf(17.0, s * .42); var x0 := size.x / 2 - (n - 1) * s / 2
+	kasten(Rect2(x0 - s / 2 - 6, y - 27, n * s + 12, 64), Color(TIN, .72), 24)
 	for i in n:
-		var m: int = L[i]; var p := Vector2(x0 + i * s, y - (6 if m == g.mat else 0)); _stoff(p, rr, m, m == g.mat); var fu := minf(1, g.lager.get(m, 0) / float(g.tank())); if g.besuch == "": if fu > .03: zei("voll%d" % ceili(fu * 16), p, (rr + 2) / .9, GELB if fu >= 1 else TUE)
-		_kn["m%d" % m] = Rect2(p - Vector2(s / 2, 25), Vector2(s, 56)); if Spiel.werk: continue
-		var q := str(g.lager.get(m, 0)); rand(text, p + Vector2(-23, 33), q, HORIZONTAL_ALIGNMENT_CENTER, 46, 12, 5, TIN); tx(text, p + Vector2(-23, 33), q, 12, HELL, HORIZONTAL_ALIGNMENT_CENTER, 46)
-	if _wahl(): return
-	var na: String = Welt.NAME[g.mat]; rand(text, Vector2(size.x / 2 - 100, y - 32), na, HORIZONTAL_ALIGNMENT_CENTER, 200, 15, 6, TIN); tx(text, Vector2(size.x / 2 - 100, y - 32), na, 15, HELL, HORIZONTAL_ALIGNMENT_CENTER, 200)
-## Beschriftung mit Pfeilen für Größe, Möbelstück oder Kopie
+		var m: int = L[i]; var p := Vector2(x0 + i * s, y - 4); _stoff(p, rr, m, m == g.mat); var fu := minf(1, g.lager.get(m, 0) / float(g.tank())); if g.besuch == "" and fu > .03: zei("voll%d" % ceili(fu * 16), p, (rr + 2) / .9, GELB if fu >= 1 else TUE)
+		_kn["m%d" % m] = Rect2(p - Vector2(s / 2, 23), Vector2(s, 60)); if Spiel.werk: continue
+		var q := str(g.lager.get(m, 0)); tx(text, p + Vector2(-23, 34), q, 12, HELL, HORIZONTAL_ALIGNMENT_CENTER, 46)
 func _wahl() -> bool: return g.viele() and not g.sp.faehrt
+## Am Rechner unten: die sieben Gruppen und der Stoff. Darüber die Formen der Gruppe, darüber Name und Größe
 func _formen(a: Rect2, hoch: bool) -> void:
-	if g.sp.faehrt and hoch: return
-	var gross := size.y > 480; var F := range(Former.WAFFEN.size()).filter(g.form_da); var n := F.size(); var x := a.position.x + (32.0 if gross else 34.0); var y := a.position.y + _kart + (36.0 if gross else 28.0) + (46.0 if gross and _kl.size.x and _kl.position.y > a.position.y + 20 else 0.0); var platz := (a.end.y - y - 90.0) if gross else minf(520.0, a.size.x - 120)
-	var s := minf(54.0 if gross else 46.0, platz / (n + 1)); var r := s * .40; var fest := not g.fo.fest.is_empty(); var L: Array = g.fo.arten(); var fu: int = g.fo.wahl.get(g.form, 0) % L.size()
-	if n > 1:
-		for j in n:
-			var i: int = F[j]; var p := Vector2(x + (0.0 if gross else j * s), y + (j * s if gross else 0.0)); _kn["f%d" % i] = Rect2(p - Vector2.ONE * s / 2, Vector2.ONE * s); var an := i == g.form; if an and neu_form > 0: kreis(p, r + 6 + sin(g.t * 9) * 3, KOR)
-			kreis(p, r + 2, TIN); kreis(p, r, GELB if an else HELL); _fb(["strang", "kuppel", "wand", "bruecke", "turm", "roehre", "tuer", "glaetten", "versetzen", "moebel"][i], p, r)
-			kreis(p + Vector2(r * .8, -r * .8), 8, TIN); tx(text, p + Vector2(r * .8 - 8, -r * .8 + 4), str((i + 1) % 10), 11, HELL, HORIZONTAL_ALIGNMENT_CENTER, 16)
-	if g.w.rueck.size() and not fest:
-		var i := n if n > 1 else 0; var p := Vector2(x + (0.0 if gross else i * s + 6), y + (i * s + 4 if gross else 0.0))
-		_kn["zurueck"] = Rect2(p - Vector2.ONE * s / 2, Vector2.ONE * s); kreis(p, r, Color(TIN, .75)); zei("zurueck", p, r * .9, HELL)
-	if fest: _feinpult(a, hoch); return
-	if not _wahl(): return
-	var f: String = g.fo.form(); var t: String = g.fo.name_(); var pf := true
-	if f == "moebel": t = "%s aus %s" % [Moebel.ARTEN[g.moebel_i][1], Welt.NAME[g.mat]]
-	elif f == "stempel": t = "Noch nichts kopiert" if g.vorlagen.is_empty() else "Kopie %d von %d" % [clampi(g.vorlage_i, 1, g.vorlagen.size()), g.vorlagen.size()]; pf = g.vorlagen.size() > 1
-	elif f in ["versetzen", "kopieren", "fahrzeug"]: pf = false
-	else:
-		if not g.fo.art() in [Former.LOCH, Former.BOHR] and (g.fo.art() != Former.PINSEL or f == "faerben") and f != "graben": t += " aus " + Welt.NAME[g.mat]
-		t += "   " + g.fo.vorgabe()
-	var z := 17; while breit(text, t, z) + (84 if pf else 40) > a.size.x and z > 12: z -= 1
-	var b := maxf(190.0, breit(text, t, z) + (84 if pf else 40)); var q := Rect2(size.x / 2 - b / 2, a.end.y - 116, b, 36); kasten(q, Color(TIN, .85), 18); tx(text, q.position + Vector2(0, 24), t, z, HELL, HORIZONTAL_ALIGNMENT_CENTER, b)
+	if g.fo.fest: _feinpult(a, hoch); return
+	if g.sp.faehrt: return
+	var F := range(Former.WAFFEN.size()).filter(g.form_da) if g.viele() else []; var n := F.size(); var s := minf(64.0, (a.size.x - 20) / (n + 2.2)); var r := s * .34; var y := a.end.y - 46; var x0 := size.x / 2 - (n + 1.2) * s / 2 + s / 2
+	kasten(Rect2(x0 - s / 2 - 8, y - r - 9, (n + 1.2) * s + 16, r * 2 + 34), Color(TIN, .72), 26)
+	for j in n:
+		var i: int = F[j]; var p := Vector2(x0 + j * s, y); var an := i == g.form; _kn["f%d" % i] = Rect2(p - Vector2(s / 2, r + 8), Vector2(s, r * 2 + 32)); if an and neu_form > 0: kreis(p, r + 5 + sin(g.t * 9) * 2, KOR)
+		kreis(p, r, GELB if an else HELL); _fb(g.fo.funk_in(i), p, r); tx(text, p + Vector2(-s / 2, r + 16), Former.WAFFEN[i][1], 13 if s > 50 else 10, GELB if an else HELL, HORIZONTAL_ALIGNMENT_CENTER, s); _taste(p + Vector2(-r * .85, -r * .75), str(i + 1))
+	var st := Vector2(x0 + (n + .2) * s, y); var fu := minf(1, g.lager.get(g.mat, 0) / float(g.tank())); _kn["st"] = Rect2(st - Vector2(s / 2, r + 8), Vector2(s, r * 2 + 32)); _stoff(st, r - 4, g.mat); if g.besuch == "" and not Spiel.werk and fu > .03: zei("voll%d" % ceili(fu * 16), st, (r - 1) / .9, GELB if fu >= 1 else TUE)
+	var na: String = Welt.NAME[g.mat] if Spiel.werk else str(g.lager.get(g.mat, 0)); var zn := 13; while breit(text, na, zn) > s - 2 and zn > 9: zn -= 1
+	tx(text, st + Vector2(-s / 2, r + 16), na, zn, HELL, HORIZONTAL_ALIGNMENT_CENTER, s); _taste(st + Vector2(-r * .85, -r * .75), "T")
+	var oben := y - r - 9
+	if stoff_t < 2.5 or g.saugen or not g.viele(): _vorrat(oben - 42, a.size.x - 40); return
+	var f: String = g.fo.form(); var L: Array = g.fo.arten(); var mo := f == "moebel"; var nl := Moebel.ARTEN.size() if mo else L.size()
+	# Die Formen der Gruppe. Das Mausrad geht sie durch
+	var w := minf(48.0, (a.size.x - 80) / nl); var o := Vector2(size.x / 2 - (nl - 1) * w / 2, oben - 36); kasten(Rect2(o - Vector2(28, 25), Vector2(w * (nl - 1) + 56, 50)), Color(TIN, .6), 25)
+	for i in nl:
+		var p := o + Vector2(i * w, 0); var an: bool = i == g.moebel_i if mo else L[i] == f; _kn[("km%d" if mo else "u%d") % i] = Rect2(p - Vector2(w / 2, 26), Vector2(w, 52)); kreis(p, w * .42, GELB if an else HELL)
+		if mo: zei("mo_" + Moebel.ARTEN[i][0], p, w * .42)
+		else: _fb(L[i], p, w * .42)
+	var t: String = Moebel.ARTEN[g.moebel_i][1] if mo else g.fo.name_(); var pf := g.fo.hauptmasz() != ""
+	if f == "stempel": t = "Noch nichts kopiert" if g.vorlagen.is_empty() else "Kopie %d von %d" % [clampi(g.vorlage_i, 1, g.vorlagen.size()), g.vorlagen.size()]; pf = g.vorlagen.size() > 1
+	if pf and f != "stempel": t += "   " + g.fo.vorgabe()
+	var b := breit(text, t, 17) + (92 if pf else 44); var q := Rect2(size.x / 2 - b / 2, o.y - 68, b, 36); kasten(q, Color(TIN, .85), 18); tx(text, q.position + Vector2(0, 24), t, 17, HELL, HORIZONTAL_ALIGNMENT_CENTER, b)
 	if pf:
 		for e in [-1.0, 1.0]:
-			var m := q.get_center() + Vector2(e * (b / 2 - 18), 0); _kn["mo-" if e < 0 else "mo+"] = Rect2(m - Vector2(24, 24), Vector2(48, 48))
-			if f in ["moebel", "stempel"]: zei("links" if e < 0 else "rechts", m, 9, GELB)
+			var m := q.get_center() + Vector2(e * (b / 2 - 18), 0); _kn["mo-" if e < 0 else "mo+"] = Rect2(m - Vector2(22, 20), Vector2(44, 40))
+			if f == "stempel": zei("links" if e < 0 else "rechts", m, 9, GELB)
 			else: zei("plus" if e > 0 else "minus", m, 8, GELB)
-	# Feinbau an oder aus
-	var m := Vector2(q.end.x + 27, q.get_center().y); if g.fo.art() in [Former.MALEN, Former.PINSEL]: m.x = -99
-	if m.x > 0: _kn["fein"] = Rect2(m - Vector2(25, 25), Vector2(50, 50)); kreis(m, 20, TIN); kreis(m, 18, GELB if g.fo.fein else HELL); zei("regler", m, 10, TIN); kreis(m + Vector2(14, -14), 8, TIN); tx(text, m + Vector2(6, -10), "C", 11, HELL, HORIZONTAL_ALIGNMENT_CENTER, 16)
-	# Am Rechner stehen alle Funktionen des Aufsatzes über der Beschriftung
-	if L.size() > 1:
-		var w := 48.0; var o := Vector2(size.x / 2 - (L.size() - 1) * w / 2, q.position.y - 30); kasten(Rect2(o - Vector2(28, 25), Vector2(w * (L.size() - 1) + 56, 50)), Color(TIN, .6), 25)
-		for i in L.size(): _funkknopf(i, L[i], o + Vector2(i * w, 0), 20, i == fu, w)
-		var k := o + Vector2(L.size() * w - 8, 0); kreis(k, 11, TIN); tx(text, k + Vector2(-11, 5), "Q", 13, HELL, HORIZONTAL_ALIGNMENT_CENTER, 22)
+	# Alles auf einen Blick mit Q, Feinbau mit C
+	var kx := q.position.x - 26; _kn["alles"] = Rect2(Vector2(kx - 24, q.position.y - 4), Vector2(46, 44)); kreis(Vector2(kx, q.get_center().y), 19, TIN);
+	for dx: float in [-5.0, 5.0]: for dy: float in [-5.0, 5.0]: kasten(Rect2(Vector2(kx + dx - 3.6, q.get_center().y + dy - 3.6), Vector2(7.2, 7.2)), HELL, 2)
+	_taste(Vector2(kx - 14, q.position.y + 3), "Q")
+	if not g.fo.art() in [Former.MALEN, Former.PINSEL]: var m := Vector2(q.end.x + 26, q.get_center().y); _kn["fein"] = Rect2(m - Vector2(22, 22), Vector2(46, 44)); kreis(m, 19, TIN); kreis(m, 17, GELB if g.fo.fein else HELL); zei("regler", m, 9, TIN); _taste(m + Vector2(14, -14), "C")
+func _taste(p: Vector2, t: String) -> void: kreis(p, 8.5, HELL); kreis(p, 7.5, TIN); tx(text, p + Vector2(-8, 4), t, 11, HELL, HORIZONTAL_ALIGNMENT_CENTER, 16)
 func _fb(f: String, p: Vector2, r: float) -> void: zei(f, p, r); if f == "faerben": kreis(p + Vector2(0, .12) * r, r * .28, Color(Welt.FARBE[g.mat]))
-func _funkknopf(i: int, f: String, p: Vector2, r: float, an: bool, w: float) -> void: _kn["u%d" % i] = Rect2(p - Vector2(w / 2, 26), Vector2(w, 52)); kreis(p, r, GELB if an else HELL); _fb(f, p, r)
 ## Regler für das festgesetzte Stück: am Handy zum Tippen, am Rechner mit Tasten
 func _feinpult(a: Rect2, hoch: bool) -> void:
 	var fo := g.fo; var L := fo.regler(); var n := L.size(); var sp := 3 if hoch and size.x < 700 else n; var ze := ceili(n / float(sp)); var li := a.size.x - 16.0; var w := minf(134.0, li / sp); var h := 48.0; var y0 := a.end.y - 24.0 - ze * h
@@ -403,7 +402,7 @@ func _optionen(r: Rect2, hoch: bool) -> void:
 		while breit(text, k[1], zz) > q.size.x - 12 and zz > 10: zz -= 1
 		_kn[k[0]] = q; kasten(q, k[2] if k.size() > 2 else Color(TIN, .09), 23); tx(text, q.position + Vector2(0, q.size.y / 2 + 6), k[1], zz, TIN, HORIZONTAL_ALIGNMENT_CENTER, q.size.x); i += 1
 	if g.hand(): return
-	var L := ["1 bis 0: Aufsatz,  Q: nächste Funktion,  C: Feinbau,  R: drehen,  Z: zurück", "Mausrad: Stoff, beim Drücken die Höhe.  Umschalt und Rad: Größe", "Kopien und Möbel wechseln mit X.  E mischt, F steigt ein"]
+	var L := ["1 bis 7: was du baust,  Mausrad: welche Form,  Q: alles auf einen Blick,  T: Stoff", "C: Feinbau,  R: drehen,  Z: zurück.  Umschalt und Rad: Größe, beim Drücken die Höhe", "Kopien und Möbel wechseln mit X.  E mischt, F steigt ein"]
 	for j in L.size():
 		var z := 14; while breit(text, L[j], z) > r.size.x - 40 and z > 9: z -= 1
 		tx(text, Vector2(r.position.x, r.end.y - 62 + j * 20), L[j], z, Color("8a5f6e"), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
@@ -418,11 +417,11 @@ func _titel(a: Rect2, hoch: bool) -> void:
 		var wb := 260.0; var q := Rect2(size.x / 2 - wb / 2, r.position.y - 56, wb, 40); _kn["werk"] = q.grow(5); kasten(Rect2(q.position + Vector2(0, 4), q.size), TIN, 20); kasten(q, Color("9fe0c8"), 20); tx(text, q.position + Vector2(0, 26), "Werkstatt: alles testen", 17, TIN, HORIZONTAL_ALIGNMENT_CENTER, wb)
 	if alt: var q := Rect2(size.x / 2 - 90, r.end.y + 14, 180, 36); _kn["neu"] = q.grow(4); kasten(q, Color(HELL, .92), 18); tx(text, q.position + Vector2(0, 24), "Neue Insel", 16, TIN, HORIZONTAL_ALIGNMENT_CENTER, 180)
 	elif g.hand() and hoch: var h := "Quer halten: mehr Sicht, mehr Platz"; var bh := breit(text, h, 16) + 30; kasten(Rect2(size.x / 2 - bh / 2, r.end.y + 16, bh, 32), Color(HELL, .92), 16); tx(text, Vector2(size.x / 2 - bh / 2 + 15, r.end.y + 38), h, 16, TIN)
-	elif not g.hand(): var h := "WASD laufen, Leertaste springen, links bauen, rechts saugen, 1 bis 0 und Q: Werkzeug"; var bh := breit(text, h, 15) + 28; kasten(Rect2(size.x / 2 - bh / 2, r.end.y + 16, bh, 30), Color(HELL, .92), 15); tx(text, Vector2(size.x / 2 - bh / 2 + 14, r.end.y + 36), h, 15, TIN)
+	elif not g.hand(): var h := "WASD laufen, Leertaste springen, links bauen, rechts saugen, 1 bis 7 und Mausrad: aussuchen"; var bh := breit(text, h, 15) + 28; kasten(Rect2(size.x / 2 - bh / 2, r.end.y + 16, bh, 30), Color(HELL, .92), 15); tx(text, Vector2(size.x / 2 - bh / 2 + 14, r.end.y + 36), h, 15, TIN)
 func tippe(p: Vector2) -> bool:
 	var n := knopf_bei(p)
 	if n == "": return false
-	if g.hand() and pult.tippe(n): return true
+	if pult.tippe(n): return true
 	match n:
 		"ton": Sfx.toggle()
 		"start": Sfx.play("klick"); g.los()
@@ -436,6 +435,8 @@ func tippe(p: Vector2) -> bool:
 		"mo-": g.moebel_wechsel(-1)
 		"mo+": g.moebel_wechsel(1)
 		"fein": g.fein()
+		"alles": g.wahl_auf()
+		"st": g.mat_wahl(1)
 		"werk": Sfx.play("klick"); g.werkstatt(true)
 		"werkzu": Sfx.play("klick"); g.werkstatt(false)
 		"kanten": g.kanten_rufen()
@@ -446,7 +447,7 @@ func tippe(p: Vector2) -> bool:
 		"misch": g.mische_auf()
 		_:
 			if n.begins_with("fe"): g.fo.stell(n.substr(3), 1 if n[2] == "+" else -1)
-			elif n[0] == "u": funk_t = 0.0; g.funk_wahl(int(n[1]))
+			elif n[0] == "u": g.hol(g.fo.arten()[int(n.substr(1))]); Sfx.play("klick")
 			elif n.begins_with("ms"): mseite += 1 if n == "ms+" else -1; Sfx.play("klick")
 			elif n[0] == "z": g.zutat(n.substr(1))
 			elif n[0] == "k": var q := n.substr(1).split(","); g.reise_zu(Vector2i(int(q[0]), int(q[1])))

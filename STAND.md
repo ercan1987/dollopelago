@@ -1,6 +1,6 @@
 # Stand von Dollopelago
 
-Zuletzt: 26.12.2026 (achter Ausbau: eigene Steuerung und Anzeige fürs Handy). Spielbar unter **https://ercan1987.github.io/dollopelago/**. In jedem neuen Chat zuerst diese Datei lesen.
+Zuletzt: 27.12.2026 (neunter Ausbau: Auswahl stark vereinfacht, am Handy und am PC gleich). Spielbar unter **https://ercan1987.github.io/dollopelago/**. In jedem neuen Chat zuerst diese Datei lesen.
 
 ## Was Ercan will (zuerst lesen)
 - **Bauen und Crafting nach der Minecraft-Idee in der Ich-Perspektive**, eigenständig, **rund statt viereckig**, darf weder aussehen noch sich anfühlen wie Minecraft
@@ -8,6 +8,23 @@ Zuletzt: 26.12.2026 (achter Ausbau: eigene Steuerung und Anzeige fürs Handy). S
 - Klare Führung und Ziel, lebendig (Bewohner, Fahrzeuge, Schlüssel), am Handy flüssig, darf sich nicht wie Arbeit anfühlen
 - Ziel seit 26.12.2026, wörtlich: „komplett neue Qualitätsebene“, „Wir wollen das neue Minecraft sein“
 - Seit 26.12.2026 **komplett getrennt von Rohbau**: eigenes Repo, eigener Chat, eigener englischer Name
+
+## Neunter Ausbau: Auswahl (27.12.2026)
+**Was Ercan gesagt hat:** „Ich finde die steuerung noch ziemlich hakelig was auswahl der ganzen sachen angeht. Sollte viel einfacher gehen.“
+
+**Grundidee: aussuchen heißt sofort sehen.** Vorher: Kiste auf, Seite suchen, Werkzeug antippen, dann die Stelle antippen. Jetzt: Gruppe antippen, Form antippen, sie steht da und wechselt live.
+- **Sieben feste Gruppen** statt zehn Aufsätzen, immer am selben Platz (`Former.WAFFEN`): Kneten, Haus, Formen, Wand, Weg, Ändern, Möbel. **Neue Funktion: nur dort eintragen**, dazu `KOPF` (Kopf der Pistole) und ein Zeichen in `tools/zeichen.gd`. Gürtel und Kiste gibt es nicht mehr. `wahl` und `form` alter Spielstände werden einmal zurückgesetzt (`waffen` = 2)
+- **`Spiel.hol(id, neu)`** wechselt das Werkzeug, **`Hand.stell_hin(alt, af)`** stellt es sofort vor den Spieler oder an den Platz des bisherigen Stücks. Gleiche Art behält Enden, Richtung und Breite. Ist der Stoff fast leer, nimmt es den vollsten
+- **Handy** (`pult.gd`): Reihe unten, `offen` sagt, was darüber aufgeklappt ist (`_klapp`, `_kachel`). Hochschieben und loslassen wählt in einem Zug. Stoff und Maße klappen genauso auf. Berührt man die Welt, klappt es zu. Solange es offen ist, schaut die Kamera tiefer (`Spieler.tiefer`), damit das Teil darüber zu sehen ist
+- **Griffe am Teil** (`Hand.griffe_da`, `_dehne`): Mitte schieben, rechts Breite, oben Höhe, links drehen (antippen dreht 45 Grad), an langen Teilen die Enden. Zwei Finger gehen weiterhin
+- Versetzen: Bauwerk antippen, es steht sofort zum Schieben da. Kopieren: Die Kopie steht gleich daneben, der Blick schwenkt hin
+- **PC:** 1 bis 7 Gruppe (noch mal: nächste Form), **Mausrad wechselt die Form**, Q zeigt alles auf einen Blick mit freier Maus (`stand = "kiste"`, `Pult.palette`), T wechselt den Stoff (Umschalt T zurück). Im Feinbau tauschen die Zifferntasten das Stück live
+- Möbel haben eigene Zeichen. Der Zeichenbogen ist jetzt 1024 x 1280, elf große Plätze sind frei
+- „Kuppel mit Tür“ heißt jetzt „Iglu“
+- Einführung am Handy erscheint noch einmal (`einst.lern` = 2)
+
+**Tests:** `finger` prüft Auswahl, Live-Wechsel, Griffe und Kopie auf 844x390, 390x844, 667x375 und 1024x768. `fein 1280x720` prüft Tasten, Rad und Q (ohne Größe ist das Testfenster zu klein für Klicks)
+**Nicht geprüft:** echtes Handy und iPhone in der Hand
 
 ## Achter Ausbau: Handy (26.12.2026)
 **Was Ercan gesagt hat:** „Die steuerung und ui auf mobile muss extrem optimiert werden. Ich habe schwierigkeiten richtig zu spielen“. Er spielt also am Handy.
@@ -18,11 +35,10 @@ Zuletzt: 26.12.2026 (achter Ausbau: eigene Steuerung und Anzeige fürs Handy). S
 - Am Handy gibt es keine ständige Vorschau in der Bildmitte mehr, nur wenn man tippt oder Bauen hält
 - Bauen oder Saugen halten und den Daumen wegziehen dreht von selbst weiter. Zielhilfe zieht zu Kanten (`_hilf`), Tippen neben Kante oder Bewohner trifft trotzdem
 - **Fahren:** Pedale rechts, links nur lenken. Zu Fuß hüpft man von selbst über Stufen und niedrige Mauern (`Spieler.selbst`, in den Optionen)
-- **`scripts/pult.gd` (Klasse `Pult`, `hud.pult`): die ganze Anzeige am Handy.** Die alte Anzeige in `hud.gd` gilt nur noch für den Rechner. Rechts vier Daumenknöpfe, unten der **Gürtel** (merkt sich benutzte Werkzeuge, `einst.gurt`), daneben Kiste und Stoff. Die **Werkzeugkiste** (`stand = "kiste"`) hat fünf Seiten: Häuser, Wände, Formen, Dinge, Stoffe. **Neue Funktion: auch in `Pult.KISTE` eintragen**, sonst fehlt sie am Handy (`finger` prüft das)
+- **`scripts/pult.gd` (Klasse `Pult`, `hud.pult`): die ganze Anzeige am Handy.** Die alte Anzeige in `hud.gd` gilt nur noch für den Rechner. Rechts vier Daumenknöpfe, unten die Auswahl (siehe neunter Ausbau)
 - Auftragskarte ist schmal und klappt bei Neuem 9 Sekunden auf, Antippen klappt sie auf und zu. Beim ersten Start kommt „So spielst du“ (`stand = "lern"`, `einst.lern`), später über die Optionen
 - Beim Spielen ist die Anzeige größer als in den Tafeln (`_fit`, `_tafel`): kurze Seite 372 Punkte, also etwa ein Punkt je Handy-Punkt. Querformat hat 62 statt 72 Grad Blickwinkel, dadurch ist alles größer
 - **Fehler behoben (auch am Rechner):** An eine Wand gedrückt konnte man nicht springen
-- `zeichen.gd` hat vier neue Zeichen (Saugen, Hopp, Haken, Kiste). Der Bogen ist jetzt fast voll: ein großer Platz frei
 
 **Tests:** `tests/lauf.sh finger schnell 844x390 --touch` (auch 390x844) spielt nur mit Fingern: laufen, umsehen, halten, antippen, schieben, zwei Finger, Kiste, versetzen, Kanten, fahren, hüpfen, Kuppel und Tür für Rita. `weg --touch` spielt die Geschichte mit `einst.stellen = false`. `knoepfe` braucht Größen als Angabe und höchstens vier auf einmal (`lauf.sh` zeigt nur 120 Zeilen). Dazu Chrome als Handy mit echten Berührungen, `?werte` liefert dafür Knopforte, Griff, Ort und Blick
 **Nicht geprüft:** echtes Handy und iPhone in der Hand
